@@ -14,8 +14,16 @@ export interface CatalogChoice {
   description?: string;
 }
 
+export interface PopularAreaItem {
+  area: string;
+  city: string;
+  state: string;
+}
+
 export interface CatalogPayload {
   locations: StateCatalogItem[];
+  popular_areas?: PopularAreaItem[];
+  area_coordinates?: Record<string, { latitude: number; longitude: number }>;
   listing_types: CatalogChoice[];
   property_types: CatalogChoice[];
   title_document_types: CatalogChoice[];

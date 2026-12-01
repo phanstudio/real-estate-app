@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from sqlmodel import SQLModel
 
@@ -107,6 +107,8 @@ class PropertyRead(SQLModel):
     city: str
     area: str
     address: str
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     bedrooms: int
     bathrooms: int
     toilets: int
@@ -135,7 +137,82 @@ class PropertyRead(SQLModel):
     creator: Optional[UserSummary] = None
     landlord: Optional[UserSummary] = None
     agent: Optional[UserSummary] = None
+    is_saved: bool = False
 
 
 class PropertyDetailRead(PropertyRead):
     review_logs: List[PropertyReviewLogRead] = []
+
+
+class AreaSuggestion(SQLModel):
+    area: str
+    city: str
+    state: str
+    score: float = 0.0
+
+
+class HigherPriceOption(SQLModel):
+    property: PropertyRead
+    price_gap_ngn: int
+    price_gap_pct: float
+
+
+class NearbyAreaOption(SQLModel):
+    property: PropertyRead
+    from_area: str
+    distance_km: float
+    travel_time_mins: int
+
+
+class RelaxedFilterOption(SQLModel):
+    relaxed_field: str
+    relaxed_label: str
+    items: List[PropertyRead] = []
+
+
+class TypicalPriceRange(SQLModel):
+    area: str
+    listing_type: Optional[str] = None
+    min_price_ngn: int
+    median_price_ngn: int
+    max_price_ngn: int
+    sample_count: int
+
+
+class ClosestOptionsBundle(SQLModel):
+    higher_price: List[HigherPriceOption] = []
+    nearby_areas: List[NearbyAreaOption] = []
+    relaxed_filter: Optional[RelaxedFilterOption] = None
+    typical_prices: Optional[TypicalPriceRange] = None
+
+
+class PropertySearchResponse(SQLModel):
+    items: List[PropertyRead] = []
+    price_swapped: bool = False
+    effective_min_price: Optional[int] = None
+    effective_max_price: Optional[int] = None
+    area_not_found: bool = False
+    area_suggestions: List[AreaSuggestion] = []
+    closest_options: Optional[ClosestOptionsBundle] = None
+
+
+class SavedPropertyRead(SQLModel):
+    id: str
+    property_id: str
+    created_at: datetime
+    property: PropertyRead
+
+
+class SearchAlertCreate(SQLModel):
+    label: str = ""
+    filters: Dict[str, Any] = {}
+
+
+class SearchAlertRead(SQLModel):
+    id: str
+    user_id: str
+    label: str
+    filters: Dict[str, Any] = {}
+    is_active: bool
+    last_matched_at: Optional[datetime] = None
+    created_at: datetime

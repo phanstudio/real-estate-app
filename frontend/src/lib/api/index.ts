@@ -4,3 +4,6 @@ export * from "./catalog.api";
 export * from "./properties.api";
 export * from "./deals.api";
 export * from "./comms.api";
+export * from "./notifications.api";
+export * from "./ops.api";
+export * from "./reviews.api";

@@ -1,0 +1,246 @@
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { AlertTriangle, MapPin } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { formatNaira } from "../../lib/format";
+import type { Property } from "../../types";
+
+type MapProvider = "osm" | "google" | "mapbox";
+
+interface PropertyMapViewProps {
+  properties: Property[];
+  onFallbackToList: (reason: string) => void;
+}
+
+declare global {
+  interface Window {
+    google?: {
+      maps?: {
+        Map: new (el: HTMLElement, opts: Record<string, unknown>) => unknown;
+        Marker: new (opts: Record<string, unknown>) => {
+          addListener: (event: string, cb: () => void) => void;
+        };
+        InfoWindow: new (opts: Record<string, unknown>) => {
+          open: (map: unknown, marker: unknown) => void;
+        };
+      };
+    };
+  }
+}
+
+function getConfiguredProvider(): MapProvider {
+  const raw = (import.meta.env.VITE_MAP_PROVIDER ?? "osm").toLowerCase();
+  if (raw === "google" || raw === "mapbox") return raw;
+  return "osm";
+}
+
+function loadGoogleMapsScript(apiKey: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.google?.maps) {
+      resolve();
+      return;
+    }
+    const existing = document.querySelector<HTMLScriptElement>("script[data-urbanova-gmaps='true']");
+    if (existing) {
+      existing.addEventListener("load", () => resolve());
+      existing.addEventListener("error", () => reject(new Error("Google Maps script failed")));
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
+    script.async = true;
+    script.defer = true;
+    script.dataset.urbanovaGmaps = "true";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Google Maps script failed"));
+    document.head.appendChild(script);
+  });
+}
+
+export function PropertyMapView({ properties, onFallbackToList }: PropertyMapViewProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const navigate = useNavigate();
+  const [activeProvider, setActiveProvider] = useState<MapProvider>(getConfiguredProvider());
+  const [providerNotice, setProviderNotice] = useState<string>("");
+
+  const mappable = properties.filter(
+    (p) => typeof p.latitude === "number" && typeof p.longitude === "number",
+  );
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    if (mappable.length === 0) return;
+
+    let cancelled = false;
+    let leafletMap: L.Map | null = null;
+    const container = containerRef.current;
+    container.innerHTML = "";
+
+    const centerLat = mappable[0].latitude ?? 6.4549;
+    const centerLng = mappable[0].longitude ?? 3.4346;
+
+    const initLeaflet = (useMapbox: boolean) => {
+      if (cancelled || !containerRef.current) return;
+      const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
+      const tileUrl =
+        useMapbox && mapboxToken
+          ? `https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`
+          : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+      const attribution =
+        useMapbox && mapboxToken
+          ? "&copy; Mapbox &copy; OpenStreetMap"
+          : "&copy; OpenStreetMap contributors";
+
+      leafletMap = L.map(containerRef.current, {
+        center: [centerLat, centerLng],
+        zoom: 11,
+        scrollWheelZoom: false,
+      });
+
+      let tileErrors = 0;
+      const tiles = L.tileLayer(tileUrl, {
+        attribution,
+        maxZoom: 18,
+      });
+
+      tiles.on("tileerror", () => {
+        tileErrors += 1;
+        if (tileErrors >= 4 && !cancelled) {
+          if (useMapbox) {
+            setProviderNotice("Mapbox tiles unavailable — switched to OpenStreetMap.");
+            setActiveProvider("osm");
+          } else {
+            onFallbackToList("Map failed to load — switched to list view.");
+          }
+        }
+      });
+
+      tiles.addTo(leafletMap);
+
+      const bounds: L.LatLngExpression[] = [];
+      for (const prop of mappable) {
+        const lat = prop.latitude as number;
+        const lng = prop.longitude as number;
+        bounds.push([lat, lng]);
+
+        const pricePill = L.divIcon({
+          className: "urbanova-map-pin",
+          html: `<div style="background:#141413;color:#fff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:1.5px solid #fff;">${formatNaira(prop.price_ngn)}</div>`,
+          iconSize: [96, 26],
+          iconAnchor: [48, 13],
+        });
+
+        const marker = L.marker([lat, lng], { icon: pricePill }).addTo(leafletMap);
+        marker.bindPopup(
+          `<div style="min-width:190px;font-family:system-ui,sans-serif;">
+            <strong style="display:block;font-size:13px;color:#141413;">${prop.title}</strong>
+            <span style="display:block;font-size:11px;color:#666;margin-top:2px;">${prop.area}, ${prop.state}</span>
+            <span style="display:block;font-size:13px;font-weight:700;margin-top:4px;">${formatNaira(prop.price_ngn)}</span>
+            <a href="/properties/${prop.slug}" data-prop-slug="${prop.slug}" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:600;color:#141413;text-decoration:underline;">View listing &rarr;</a>
+          </div>`,
+        );
+        marker.on("popupopen", (e) => {
+          const el = e.popup.getElement();
+          const link = el?.querySelector<HTMLAnchorElement>("a[data-prop-slug]");
+          if (link) {
+            link.addEventListener("click", (evt) => {
+              evt.preventDefault();
+              navigate(`/properties/${prop.slug}`);
+            });
+          }
+        });
+      }
+
+      if (bounds.length > 1) {
+        leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [36, 36] });
+      }
+    };
+
+    if (activeProvider === "google") {
+      const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
+      if (!apiKey) {
+        setProviderNotice("Google Maps key not set — using OpenStreetMap.");
+        setActiveProvider("osm");
+        return;
+      }
+      loadGoogleMapsScript(apiKey)
+        .then(() => {
+          if (cancelled || !containerRef.current || !window.google?.maps) return;
+          const gMap = new window.google.maps.Map(containerRef.current, {
+            center: { lat: centerLat, lng: centerLng },
+            zoom: 11,
+          });
+          for (const prop of mappable) {
+            const marker = new window.google.maps.Marker({
+              position: { lat: prop.latitude, lng: prop.longitude },
+              map: gMap,
+              title: prop.title,
+            });
+            const info = new window.google.maps.InfoWindow({
+              content: `<div style="font-family:system-ui,sans-serif"><strong>${prop.title}</strong><div>${formatNaira(prop.price_ngn)}</div></div>`,
+            });
+            marker.addListener("click", () => {
+              info.open(gMap, marker);
+            });
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setProviderNotice("Google Maps failed to load — switched to OpenStreetMap.");
+            setActiveProvider("osm");
+          }
+        });
+    } else if (activeProvider === "mapbox") {
+      const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
+      if (!token) {
+        setProviderNotice("Mapbox token not set — using OpenStreetMap.");
+        setActiveProvider("osm");
+        return;
+      }
+      initLeaflet(true);
+    } else {
+      initLeaflet(false);
+    }
+
+    return () => {
+      cancelled = true;
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
+      }
+    };
+  }, [activeProvider, mappable.length, navigate, onFallbackToList, properties]);
+
+  if (mappable.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center rounded-3xl border border-line bg-stone/50 p-10 text-center">
+        <MapPin size={22} className="text-ink-muted" />
+        <p className="mt-2 text-sm font-medium text-ink">No map coordinates available for these results</p>
+        <button
+          type="button"
+          onClick={() => onFallbackToList("Switched to list view.")}
+          className="mt-3 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white"
+        >
+          Return to List View
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {providerNotice && (
+        <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
+          <AlertTriangle size={14} /> {providerNotice}
+        </div>
+      )}
+      <div className="relative overflow-hidden rounded-3xl border border-line bg-stone">
+        <div ref={containerRef} className="h-[520px] w-full" />
+        <div className="pointer-events-none absolute top-3 right-3 z-[400] rounded-full border border-line bg-white/90 px-3 py-1 text-[11px] font-medium text-ink shadow-xs backdrop-blur-sm">
+          Map: {activeProvider.toUpperCase()} · {mappable.length} pins
+        </div>
+      </div>
+    </div>
+  );
+}

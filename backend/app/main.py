@@ -10,12 +10,16 @@ from . import auth
 from .config import get_settings
 from .database import create_db_and_tables, engine
 from .routers import (
+    alerts_and_saved,
     analytics,
     inquiries,
     inspections,
     locations,
+    notifications,
     offers,
+    ops,
     properties,
+    reviews,
     transactions,
     uploads,
     users,
@@ -55,9 +59,13 @@ app.mount("/uploads", StaticFiles(directory=settings.uploads_dir), name="uploads
 app.include_router(auth.router)
 app.include_router(locations.router)
 app.include_router(properties.router)
+app.include_router(alerts_and_saved.router)
+app.include_router(notifications.router)
 app.include_router(offers.router)
 app.include_router(transactions.router)
 app.include_router(inspections.router)
+app.include_router(ops.router)
+app.include_router(reviews.router)
 app.include_router(inquiries.router)
 app.include_router(users.router)
 app.include_router(analytics.router)

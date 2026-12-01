@@ -1,6 +1,7 @@
-import { Bell, LogOut, Plus, Store } from "lucide-react";
+import { LogOut, Plus, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
+import { NotificationBell } from "./NotificationBell";
 
 export function DashboardTopbar() {
   const { user, hasPermission, logout } = useAuth();
@@ -23,13 +24,7 @@ export function DashboardTopbar() {
         >
           <Store size={13} /> Marketplace
         </Link>
-        <Link
-          to="/messages"
-          className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 bg-white/80 text-ink-muted hover:text-ink"
-          aria-label="Messages"
-        >
-          <Bell size={14} />
-        </Link>
+        <NotificationBell />
         {hasPermission("properties.create_draft") && (
           <Link
             to="/studio/properties/new"

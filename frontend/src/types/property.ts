@@ -44,6 +44,8 @@ export interface Property {
   city: string;
   area: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   bedrooms: number;
   bathrooms: number;
   toilets: number;
@@ -72,10 +74,80 @@ export interface Property {
   creator?: UserSummary | null;
   landlord?: UserSummary | null;
   agent?: UserSummary | null;
+  is_saved?: boolean;
 }
 
 export interface PropertyDetail extends Property {
   review_logs: PropertyReviewLog[];
+}
+
+export interface AreaSuggestion {
+  area: string;
+  city: string;
+  state: string;
+  score: number;
+}
+
+export interface HigherPriceOption {
+  property: Property;
+  price_gap_ngn: number;
+  price_gap_pct: number;
+}
+
+export interface NearbyAreaOption {
+  property: Property;
+  from_area: string;
+  distance_km: number;
+  travel_time_mins: number;
+}
+
+export interface RelaxedFilterOption {
+  relaxed_field: string;
+  relaxed_label: string;
+  items: Property[];
+}
+
+export interface TypicalPriceRange {
+  area: string;
+  listing_type?: string | null;
+  min_price_ngn: number;
+  median_price_ngn: number;
+  max_price_ngn: number;
+  sample_count: number;
+}
+
+export interface ClosestOptionsBundle {
+  higher_price: HigherPriceOption[];
+  nearby_areas: NearbyAreaOption[];
+  relaxed_filter?: RelaxedFilterOption | null;
+  typical_prices?: TypicalPriceRange | null;
+}
+
+export interface PropertySearchResponse {
+  items: Property[];
+  price_swapped: boolean;
+  effective_min_price?: number | null;
+  effective_max_price?: number | null;
+  area_not_found: boolean;
+  area_suggestions: AreaSuggestion[];
+  closest_options?: ClosestOptionsBundle | null;
+}
+
+export interface SavedPropertyItem {
+  id: string;
+  property_id: string;
+  created_at: string;
+  property: Property;
+}
+
+export interface SearchAlertItem {
+  id: string;
+  user_id: string;
+  label: string;
+  filters: Record<string, string | number | boolean>;
+  is_active: boolean;
+  last_matched_at?: string | null;
+  created_at: string;
 }
 
 export interface PropertyPayload {
@@ -94,6 +166,8 @@ export interface PropertyPayload {
   city: string;
   area: string;
   address: string;
+  latitude?: number | null;
+  longitude?: number | null;
   bedrooms: number;
   bathrooms: number;
   toilets: number;

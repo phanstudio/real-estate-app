@@ -113,8 +113,28 @@ class InspectionCreate(SQLModel):
 
 
 class InspectionUpdate(SQLModel):
-    status: Literal["confirmed", "completed", "cancelled"]
+    status: Literal["confirmed", "completed", "cancelled", "no_show"]
     notes: Optional[str] = None
+
+
+class InspectionCancelOrNoShowRequest(SQLModel):
+    reason: str
+    is_no_show: bool = False
+
+
+class PrioritySlotOption(SQLModel):
+    host_id: str
+    host_name: str
+    agency_name: Optional[str] = None
+    is_same_agent: bool
+    scheduled_at: datetime
+
+
+class PriorityRebookRequest(SQLModel):
+    host_id: str
+    scheduled_at: datetime
+    mode: Literal["in_person", "video_call"] = "in_person"
+    notes: str = ""
 
 
 class InspectionRead(SQLModel):
@@ -126,6 +146,13 @@ class InspectionRead(SQLModel):
     mode: str
     status: str
     notes: str
+    cancelled_by_role: Optional[str] = None
+    cancellation_reason: str = ""
+    notice_minutes: Optional[int] = None
+    is_no_show: bool = False
+    priority_rebook_eligible: bool = False
+    priority_rebook_of_id: Optional[str] = None
+    follow_up_prompted: bool = False
     created_at: datetime
     property: Optional[PropertyTiny] = None
     customer: Optional[UserSummary] = None

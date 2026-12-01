@@ -1,14 +1,17 @@
-import { useMemo } from "react";
-import { RotateCcw, Search } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowLeftRight, RotateCcw, Search } from "lucide-react";
 import { useCatalog } from "../../hooks/useCatalog";
 import { cn } from "../../lib/format";
-import type { PropertyFilters } from "../../types";
+import type { AreaSuggestion, PropertyFilters } from "../../types";
 import { Combobox, RoomStepper, type ComboboxOption } from "../../components/ui";
 
 interface ListingsFilterPanelProps {
   filters: PropertyFilters;
   onChange: (next: PropertyFilters) => void;
   onReset: () => void;
+  priceSwapped?: boolean;
+  areaNotFound?: boolean;
+  areaSuggestions?: AreaSuggestion[];
 }
 
 const SORT_OPTIONS: ComboboxOption[] = [
@@ -18,8 +21,39 @@ const SORT_OPTIONS: ComboboxOption[] = [
   { value: "popular", label: "Most Viewed" },
 ];
 
-export function ListingsFilterPanel({ filters, onChange, onReset }: ListingsFilterPanelProps) {
+export function ListingsFilterPanel({
+  filters,
+  onChange,
+  onReset,
+  priceSwapped = false,
+  areaNotFound = false,
+  areaSuggestions = [],
+}: ListingsFilterPanelProps) {
   const { catalog } = useCatalog();
+  const [localSwapNotice, setLocalSwapNotice] = useState(false);
+
+  function handlePriceChange(field: "min_price" | "max_price", raw: string) {
+    const parsed = raw.trim() === "" ? undefined : Math.max(0, Number(raw));
+    const nextMin = field === "min_price" ? parsed : filters.min_price;
+    const nextMax = field === "max_price" ? parsed : filters.max_price;
+    if (
+      nextMin !== undefined &&
+      nextMax !== undefined &&
+      !Number.isNaN(nextMin) &&
+      !Number.isNaN(nextMax) &&
+      nextMin > nextMax
+    ) {
+      setLocalSwapNotice(true);
+      onChange({ ...filters, min_price: nextMax, max_price: nextMin });
+      return;
+    }
+    setLocalSwapNotice(false);
+    onChange({
+      ...filters,
+      min_price: Number.isNaN(nextMin as number) ? undefined : nextMin,
+      max_price: Number.isNaN(nextMax as number) ? undefined : nextMax,
+    });
+  }
 
   const stateOptions = useMemo<ComboboxOption[]>(
     () => catalog.locations.map((s) => ({ value: s.state, label: s.state })),
@@ -132,6 +166,59 @@ export function ListingsFilterPanel({ filters, onChange, onReset }: ListingsFilt
         onChange={(v) => onChange({ ...filters, area: v || undefined })}
         placeholder="Ikoyi, Maitama, Lekki..."
       />
+
+      {areaNotFound && areaSuggestions.length > 0 && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+          <p className="font-semibold">
+            &ldquo;{filters.area}&rdquo; isn&apos;t in our listed areas. Closest matches:
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {areaSuggestions.map((s) => (
+              <button
+                key={`${s.state}-${s.area}`}
+                type="button"
+                onClick={() => onChange({ ...filters, state: s.state, area: s.area })}
+                className="rounded-full border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-amber-100"
+              >
+                {s.area}, {s.state}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Budget Range with backwards auto-swap */}
+      <div className="space-y-2">
+        <span className="block text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+          Budget Range (₦)
+        </span>
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            type="number"
+            min={0}
+            step={500000}
+            value={filters.min_price ?? ""}
+            onChange={(e) => handlePriceChange("min_price", e.target.value)}
+            placeholder="Min ₦"
+            className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink placeholder:text-ink-faint"
+          />
+          <input
+            type="number"
+            min={0}
+            step={500000}
+            value={filters.max_price ?? ""}
+            onChange={(e) => handlePriceChange("max_price", e.target.value)}
+            placeholder="Max ₦"
+            className="w-full rounded-xl border border-line bg-white px-3 py-2 text-xs text-ink placeholder:text-ink-faint"
+          />
+        </div>
+        {(priceSwapped || localSwapNotice) && (
+          <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+            <ArrowLeftRight size={12} className="shrink-0" />
+            Min &amp; max prices were backwards, so we swapped them for you.
+          </p>
+        )}
+      </div>
 
       <RoomStepper
         label="Minimum Bedrooms"

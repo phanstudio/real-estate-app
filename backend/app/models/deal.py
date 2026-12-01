@@ -53,6 +53,14 @@ class Inspection(SQLModel, table=True):
     host_id: str = Field(foreign_key="user.id", index=True)
     scheduled_at: datetime
     mode: str = Field(default="in_person")  # in_person | video_call
-    status: str = Field(default="requested", index=True)  # requested | confirmed | completed | cancelled
+    # requested | confirmed | completed | cancelled | no_show | rebooked
+    status: str = Field(default="requested", index=True)
     notes: str = ""
+    cancelled_by_role: Optional[str] = None  # agent | landlord | customer | admin
+    cancellation_reason: str = ""
+    notice_minutes: Optional[int] = None
+    is_no_show: bool = Field(default=False)
+    priority_rebook_eligible: bool = Field(default=False)
+    priority_rebook_of_id: Optional[str] = Field(default=None, index=True)
+    follow_up_prompted: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)

@@ -1,6 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -17,6 +17,13 @@ class Settings(BaseSettings):
 
     app_name: str = "Urbanova Real Estate API"
     app_version: str = "2.0.0"
+
+    # Optional Resend Email API (no SMS)
+    resend_api_key: Optional[str] = None
+    resend_from_email: str = "notifications@urbanova.ng"
+
+    # Optional Firebase Cloud Messaging (FCM) service account JSON string or file path
+    firebase_credentials_json: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=".env",

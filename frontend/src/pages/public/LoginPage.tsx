@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Building2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
+import { peekPendingAction } from "../../lib/pending-action";
 
 const DEMO_ACCOUNTS = [
   { label: "Admin", email: "admin@urbanova.ng" },
@@ -14,7 +15,8 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  const pending = peekPendingAction();
+  const from = (location.state as { from?: string } | null)?.from || pending?.returnTo;
 
   const [email, setEmail] = useState("admin@urbanova.ng");
   const [password, setPassword] = useState("urbanova2026");

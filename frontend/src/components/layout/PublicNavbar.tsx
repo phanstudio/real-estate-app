@@ -2,6 +2,7 @@ import { ArrowUpRight, Building2, LogIn, MessageSquare } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";
+import { NotificationBell } from "./NotificationBell";
 
 const NAV_ITEMS = [
   { label: "Buy", to: "/properties?listing_type=buy" },
@@ -54,6 +55,7 @@ export function PublicNavbar() {
         <div className="flex items-center gap-2.5">
           {user ? (
             <>
+              <NotificationBell />
               <Link
                 to="/messages"
                 className="hidden items-center gap-1.5 rounded-full border border-line px-3.5 py-2 text-xs font-medium text-ink hover:bg-stone sm:inline-flex"

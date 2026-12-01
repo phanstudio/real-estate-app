@@ -1,4 +1,6 @@
-from typing import Any, Dict, List
+from difflib import SequenceMatcher
+import math
+from typing import Any, Dict, List, Optional, Tuple
 
 NIGERIA_LOCATIONS: List[Dict[str, Any]] = [
     {
@@ -153,9 +155,213 @@ AMENITIES_CATALOG: List[str] = [
 ]
 
 
+AREA_COORDINATES: Dict[str, Tuple[float, float]] = {
+    # Lagos Island & Eti-Osa
+    "Ikoyi": (6.4549, 3.4346),
+    "Banana Island": (6.4654, 3.4572),
+    "Victoria Island": (6.4281, 3.4219),
+    "Lekki Phase 1": (6.4478, 3.4723),
+    "Ikate": (6.4375, 3.4978),
+    "Chevron": (6.4417, 3.5326),
+    "Ajah": (6.4698, 3.5852),
+    "VGC": (6.4601, 3.5515),
+    "Oniru": (6.4259, 3.4494),
+    # Lagos Mainland
+    "Ikeja GRA": (6.5833, 3.3568),
+    "Yaba": (6.5158, 3.3772),
+    "Surulere": (6.4969, 3.3565),
+    "Gbagada": (6.5569, 3.3913),
+    "Maryland": (6.5714, 3.3686),
+    "Magodo Phase 2": (6.6184, 3.3812),
+    "Ogudu": (6.5778, 3.3887),
+    # Abuja Municipal
+    "Maitama": (9.0882, 7.4934),
+    "Asokoro": (9.0479, 7.5155),
+    "Guzape": (9.0124, 7.5082),
+    "Wuse II": (9.0765, 7.4760),
+    "Gwarinpa": (9.1099, 7.4042),
+    "Jabi": (9.0643, 7.4241),
+    "Katampe Extension": (9.1045, 7.4691),
+    "Lifecamp": (9.0738, 7.3924),
+    # Port Harcourt
+    "Old GRA": (4.7923, 7.0056),
+    "New GRA": (4.8242, 6.9998),
+    "Peter Odili Road": (4.8031, 7.0432),
+    "Woji": (4.8256, 7.0581),
+    "Rumuola": (4.8321, 7.0042),
+    # Ibadan
+    "Bodija": (7.4351, 3.9136),
+    "Jericho GRA": (7.3932, 3.8768),
+    "Akobo": (7.4418, 3.9472),
+    "Oluyole Estate": (7.3596, 3.8548),
+    "Alalubosa GRA": (7.3849, 3.8655),
+    # Ogun
+    "Oke-Mosan": (7.1361, 3.3619),
+    "Ibara GRA": (7.1475, 3.3422),
+    "Mowe-Ofada": (6.8091, 3.4378),
+    "Sagamu Interchange": (6.8422, 3.6463),
+    # Enugu
+    "Independence Layout": (6.4398, 7.5292),
+    "New Haven": (6.4584, 7.5218),
+    "GRA Enugu": (6.4631, 7.4951),
+    "Golf Estate": (6.4728, 7.4882),
+    # Kano
+    "Nassarawa GRA": (12.0022, 8.5419),
+    "Tarauni": (11.9762, 8.5542),
+    "Bompai": (12.0114, 8.5364),
+}
+
+POPULAR_AREAS: List[Dict[str, str]] = [
+    {"area": "Ikoyi", "city": "Lagos Island & Eti-Osa", "state": "Lagos"},
+    {"area": "Lekki Phase 1", "city": "Lagos Island & Eti-Osa", "state": "Lagos"},
+    {"area": "Victoria Island", "city": "Lagos Island & Eti-Osa", "state": "Lagos"},
+    {"area": "Maitama", "city": "Abuja Municipal", "state": "Abuja (FCT)"},
+    {"area": "Guzape", "city": "Abuja Municipal", "state": "Abuja (FCT)"},
+    {"area": "Ikeja GRA", "city": "Lagos Mainland", "state": "Lagos"},
+    {"area": "Old GRA", "city": "Port Harcourt", "state": "Rivers"},
+]
+
+
+def _all_area_records() -> List[Dict[str, Any]]:
+    records: List[Dict[str, Any]] = []
+    for state_entry in NIGERIA_LOCATIONS:
+        state_name = state_entry["state"]
+        for city_entry in state_entry["cities"]:
+            city_name = city_entry["city"]
+            for area_name in city_entry["areas"]:
+                coords = AREA_COORDINATES.get(area_name)
+                records.append(
+                    {
+                        "area": area_name,
+                        "city": city_name,
+                        "state": state_name,
+                        "latitude": coords[0] if coords else None,
+                        "longitude": coords[1] if coords else None,
+                    }
+                )
+    return records
+
+
+def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1)) * math.cos(math.radians(lat2)) * math.sin(dlon / 2) ** 2
+    )
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def is_known_area(area: Optional[str]) -> bool:
+    if not area:
+        return False
+    target = area.strip().lower()
+    return any(r["area"].lower() == target for r in _all_area_records())
+
+
+def canonical_area_name(area: Optional[str]) -> Optional[str]:
+    if not area:
+        return None
+    target = area.strip().lower()
+    for r in _all_area_records():
+        if r["area"].lower() == target:
+            return r["area"]
+    return None
+
+
+def suggest_closest_areas(query: str, limit: int = 5) -> List[Dict[str, Any]]:
+    q = query.strip().lower()
+    if not q:
+        return POPULAR_AREAS[:limit]
+    scored: List[Tuple[float, Dict[str, Any]]] = []
+    for rec in _all_area_records():
+        area_l = rec["area"].lower()
+        city_l = rec["city"].lower()
+        state_l = rec["state"].lower()
+        ratio = max(
+            SequenceMatcher(None, q, area_l).ratio(),
+            SequenceMatcher(None, q, f"{area_l} {city_l}").ratio() * 0.9,
+            SequenceMatcher(None, q, f"{area_l} {state_l}").ratio() * 0.85,
+        )
+        if q in area_l or area_l in q:
+            ratio += 0.35
+        elif q in city_l or q in state_l:
+            ratio += 0.15
+        scored.append((ratio, rec))
+    scored.sort(key=lambda pair: pair[0], reverse=True)
+    return [
+        {
+            "area": rec["area"],
+            "city": rec["city"],
+            "state": rec["state"],
+            "score": round(min(score, 1.0), 3),
+        }
+        for score, rec in scored[:limit]
+    ]
+
+
+def find_nearest_area(lat: float, lng: float) -> Optional[Dict[str, Any]]:
+    best: Optional[Tuple[float, Dict[str, Any]]] = None
+    for rec in _all_area_records():
+        if rec["latitude"] is None or rec["longitude"] is None:
+            continue
+        dist = haversine_km(lat, lng, rec["latitude"], rec["longitude"])
+        if best is None or dist < best[0]:
+            best = (dist, rec)
+    if not best:
+        return None
+    dist_km, rec = best
+    return {
+        "area": rec["area"],
+        "city": rec["city"],
+        "state": rec["state"],
+        "distance_km": round(dist_km, 1),
+    }
+
+
+def get_nearby_areas(area: str, limit: int = 5) -> List[Dict[str, Any]]:
+    canon = canonical_area_name(area)
+    if not canon or canon not in AREA_COORDINATES:
+        return []
+    lat1, lon1 = AREA_COORDINATES[canon]
+    origin_rec = next((r for r in _all_area_records() if r["area"] == canon), None)
+    origin_state = origin_rec["state"] if origin_rec else None
+
+    neighbors: List[Tuple[float, Dict[str, Any]]] = []
+    for rec in _all_area_records():
+        if rec["area"] == canon:
+            continue
+        if origin_state and rec["state"] != origin_state:
+            continue
+        if rec["latitude"] is None or rec["longitude"] is None:
+            continue
+        dist = haversine_km(lat1, lon1, rec["latitude"], rec["longitude"])
+        neighbors.append((dist, rec))
+    neighbors.sort(key=lambda pair: pair[0])
+    result: List[Dict[str, Any]] = []
+    for dist_km, rec in neighbors[:limit]:
+        # Average urban driving speed ~22 km/h in Nigerian metros, minimum 5 min
+        travel_mins = max(5, int(round((dist_km / 22.0) * 60)))
+        result.append(
+            {
+                "area": rec["area"],
+                "city": rec["city"],
+                "state": rec["state"],
+                "distance_km": round(dist_km, 1),
+                "travel_time_mins": travel_mins,
+            }
+        )
+    return result
+
+
 def get_catalog_payload() -> Dict[str, Any]:
     return {
         "locations": NIGERIA_LOCATIONS,
+        "popular_areas": POPULAR_AREAS,
+        "area_coordinates": {
+            k: {"latitude": v[0], "longitude": v[1]} for k, v in AREA_COORDINATES.items()
+        },
         "listing_types": LISTING_TYPES,
         "property_types": PROPERTY_TYPES,
         "title_document_types": TITLE_DOCUMENT_TYPES,

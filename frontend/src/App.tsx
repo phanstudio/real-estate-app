@@ -2,9 +2,11 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { DashboardLayout } from "./components/layout/DashboardLayout";
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { RequireAuth } from "./components/layout/RequireAuth";
+import { useRouteMemory } from "./hooks/useRouteMemory";
 import { AuthProvider } from "./lib/auth-context";
 import { CustomerPortalPage } from "./pages/account/CustomerPortalPage";
 import { AdminBuyerLedgerPage } from "./pages/admin/AdminBuyerLedgerPage";
+import { AdminOpsQueuePage } from "./pages/admin/AdminOpsQueuePage";
 import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
 import { AdminPropertiesPage } from "./pages/admin/AdminPropertiesPage";
 import { AdminReviewQueuePage } from "./pages/admin/AdminReviewQueuePage";
@@ -20,9 +22,15 @@ import { StudioOverviewPage } from "./pages/studio/StudioOverviewPage";
 import { StudioPropertiesPage } from "./pages/studio/StudioPropertiesPage";
 import { StudioPropertyEditorPage } from "./pages/studio/StudioPropertyEditorPage";
 
+function RouteMemoryWatcher() {
+  useRouteMemory();
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
+      <RouteMemoryWatcher />
       <AuthProvider>
         <Routes>
           <Route element={<PublicLayout />}>
@@ -37,6 +45,7 @@ export default function App() {
             <Route path="admin" element={<DashboardLayout />}>
               <Route index element={<AdminOverviewPage />} />
               <Route path="reviews" element={<AdminReviewQueuePage />} />
+              <Route path="ops" element={<AdminOpsQueuePage />} />
               <Route path="ledger" element={<AdminBuyerLedgerPage />} />
               <Route path="properties" element={<AdminPropertiesPage />} />
               <Route path="users" element={<AdminUsersRbacPage />} />

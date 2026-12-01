@@ -1,13 +1,15 @@
-from typing import Dict, Iterable, Optional
+from typing import Dict, Iterable, Optional, Set
 
 from sqlmodel import Session, select
 
+from ..models.customer_features import SavedProperty
 from ..models.deal import Inspection, Offer, Transaction
 from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
 from ..schemas.auth import UserSummary
 from ..schemas.deal import InspectionRead, OfferRead, PropertyTiny, TransactionRead
 from ..schemas.property import PropertyDetailRead, PropertyRead, PropertyReviewLogRead
+from .nigeria_locations import AREA_COORDINATES
 
 
 def to_user_summary(user: Optional[User]) -> Optional[UserSummary]:
@@ -59,7 +61,11 @@ def load_properties_map(session: Session, prop_ids: Iterable[Optional[str]]) -> 
     return {p.id: p for p in rows}
 
 
-def build_property_read(prop: Property, users: Dict[str, User]) -> PropertyRead:
+def build_property_read(
+    prop: Property,
+    users: Dict[str, User],
+    saved_ids: Optional[Set[str]] = None,
+) -> PropertyRead:
     total_initial = (
         prop.price_ngn
         + prop.agency_fee_ngn
@@ -67,6 +73,10 @@ def build_property_read(prop: Property, users: Dict[str, User]) -> PropertyRead:
         + prop.caution_fee_ngn
         + prop.service_charge_ngn
     )
+    lat = prop.latitude
+    lng = prop.longitude
+    if (lat is None or lng is None) and prop.area in AREA_COORDINATES:
+        lat, lng = AREA_COORDINATES[prop.area]
     return PropertyRead(
         id=prop.id,
         slug=prop.slug,
@@ -86,6 +96,8 @@ def build_property_read(prop: Property, users: Dict[str, User]) -> PropertyRead:
         city=prop.city,
         area=prop.area,
         address=prop.address,
+        latitude=lat,
+        longitude=lng,
         bedrooms=prop.bedrooms,
         bathrooms=prop.bathrooms,
         toilets=prop.toilets,
@@ -114,18 +126,37 @@ def build_property_read(prop: Property, users: Dict[str, User]) -> PropertyRead:
         creator=to_user_summary(users.get(prop.created_by_id)),
         landlord=to_user_summary(users.get(prop.landlord_id) if prop.landlord_id else None),
         agent=to_user_summary(users.get(prop.agent_id) if prop.agent_id else None),
+        is_saved=(prop.id in saved_ids) if saved_ids else False,
     )
 
 
-def hydrate_properties(session: Session, props: list[Property]) -> list[PropertyRead]:
+def _load_saved_ids(session: Session, user_id: Optional[str]) -> Set[str]:
+    if not user_id:
+        return set()
+    rows = session.exec(
+        select(SavedProperty.property_id).where(SavedProperty.user_id == user_id)
+    ).all()
+    return set(rows)
+
+
+def hydrate_properties(
+    session: Session,
+    props: list[Property],
+    current_user_id: Optional[str] = None,
+) -> list[PropertyRead]:
     uid_set = set()
     for p in props:
         uid_set.update([p.created_by_id, p.landlord_id, p.agent_id])
     users = load_users_map(session, uid_set)
-    return [build_property_read(p, users) for p in props]
+    saved_ids = _load_saved_ids(session, current_user_id)
+    return [build_property_read(p, users, saved_ids) for p in props]
 
 
-def hydrate_property_detail(session: Session, prop: Property) -> PropertyDetailRead:
+def hydrate_property_detail(
+    session: Session,
+    prop: Property,
+    current_user_id: Optional[str] = None,
+) -> PropertyDetailRead:
     logs = session.exec(
         select(PropertyReviewLog)
         .where(PropertyReviewLog.property_id == prop.id)
@@ -134,7 +165,8 @@ def hydrate_property_detail(session: Session, prop: Property) -> PropertyDetailR
     uid_set = {prop.created_by_id, prop.landlord_id, prop.agent_id}
     uid_set.update(log.actor_id for log in logs)
     users = load_users_map(session, uid_set)
-    base = build_property_read(prop, users)
+    saved_ids = _load_saved_ids(session, current_user_id)
+    base = build_property_read(prop, users, saved_ids)
     log_reads = [
         PropertyReviewLogRead(
             id=log.id,
@@ -242,6 +274,13 @@ def hydrate_inspections(session: Session, items: list[Inspection]) -> list[Inspe
             mode=i.mode,
             status=i.status,
             notes=i.notes,
+            cancelled_by_role=i.cancelled_by_role,
+            cancellation_reason=i.cancellation_reason,
+            notice_minutes=i.notice_minutes,
+            is_no_show=i.is_no_show,
+            priority_rebook_eligible=i.priority_rebook_eligible,
+            priority_rebook_of_id=i.priority_rebook_of_id,
+            follow_up_prompted=i.follow_up_prompted,
             created_at=i.created_at,
             property=to_property_tiny(props.get(i.property_id)),
             customer=to_user_summary(users.get(i.customer_id)),

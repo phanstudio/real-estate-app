@@ -53,8 +53,8 @@ export function PropertySpecsMediaSection({ form, onUpdate }: PropertySpecsMedia
             onChange={(v) => onUpdate({ parking_spaces: v })}
           />
           <RoomStepper
-            label="Floors"
-            min={1}
+            label="Floors (Optional)"
+            min={0}
             value={form.floors}
             onChange={(v) => onUpdate({ floors: v })}
           />
@@ -63,7 +63,7 @@ export function PropertySpecsMediaSection({ form, onUpdate }: PropertySpecsMedia
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block space-y-1.5">
             <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              Total Floor / Land Area (m²)
+              Total Floor / Land Area (m²) (Optional)
             </span>
             <input
               type="number"

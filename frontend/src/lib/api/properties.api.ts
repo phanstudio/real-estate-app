@@ -3,6 +3,9 @@ import type {
   PropertyDetail,
   PropertyFilters,
   PropertyPayload,
+  PropertySearchResponse,
+  SavedPropertyItem,
+  SearchAlertItem,
 } from "../../types";
 import { apiRequest, buildQuery } from "./client";
 
@@ -11,6 +14,25 @@ export const propertiesApi = {
     apiRequest<Property[]>(
       `/api/properties${buildQuery(filters as Record<string, string | number | boolean | undefined>)}`,
     ),
+  searchPublic: (filters: PropertyFilters = {}) =>
+    apiRequest<PropertySearchResponse>(
+      `/api/properties/search${buildQuery(filters as Record<string, string | number | boolean | undefined>)}`,
+    ),
+  getSimilar: (idOrSlug: string, limit = 4) =>
+    apiRequest<Property[]>(`/api/properties/${idOrSlug}/similar${buildQuery({ limit })}`),
+  listSaved: () => apiRequest<SavedPropertyItem[]>("/api/saved-properties"),
+  saveProperty: (propertyId: string) =>
+    apiRequest<SavedPropertyItem>(`/api/saved-properties/${propertyId}`, { method: "POST" }),
+  unsaveProperty: (propertyId: string) =>
+    apiRequest<void>(`/api/saved-properties/${propertyId}`, { method: "DELETE" }),
+  listAlerts: () => apiRequest<SearchAlertItem[]>("/api/alerts"),
+  createAlert: (payload: { label?: string; filters: Record<string, unknown> }) =>
+    apiRequest<SearchAlertItem>("/api/alerts", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  deleteAlert: (alertId: string) =>
+    apiRequest<void>(`/api/alerts/${alertId}`, { method: "DELETE" }),
   listMine: (status?: string) =>
     apiRequest<Property[]>(`/api/properties/mine${buildQuery({ status })}`),
   listAdminAll: (params: { status?: string; listing_type?: string; q?: string } = {}) =>

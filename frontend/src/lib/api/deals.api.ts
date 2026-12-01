@@ -2,10 +2,10 @@ import type {
   DealType,
   Inspection,
   InspectionMode,
-  InspectionStatus,
   Offer,
   OfferStatus,
   PaymentMethod,
+  PrioritySlotOption,
   Transaction,
 } from "../../types";
 import { apiRequest, buildQuery } from "./client";
@@ -99,9 +99,27 @@ export const inspectionsApi = {
     }),
   list: (status?: string) =>
     apiRequest<Inspection[]>(`/api/inspections${buildQuery({ status })}`),
-  update: (id: string, payload: { status: Exclude<InspectionStatus, "requested">; notes?: string }) =>
+  update: (
+    id: string,
+    payload: { status: "confirmed" | "completed" | "cancelled" | "no_show"; notes?: string },
+  ) =>
     apiRequest<Inspection>(`/api/inspections/${id}`, {
       method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
+  cancelOrNoShow: (id: string, payload: { reason: string; is_no_show?: boolean }) =>
+    apiRequest<Inspection>(`/api/inspections/${id}/cancel-or-noshow`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  getPrioritySlots: (id: string) =>
+    apiRequest<PrioritySlotOption[]>(`/api/inspections/${id}/priority-slots`),
+  priorityRebook: (
+    id: string,
+    payload: { host_id: string; scheduled_at: string; mode?: InspectionMode; notes?: string },
+  ) =>
+    apiRequest<Inspection>(`/api/inspections/${id}/priority-rebook`, {
+      method: "POST",
       body: JSON.stringify(payload),
     }),
 };

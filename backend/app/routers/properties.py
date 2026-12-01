@@ -1,3 +1,4 @@
+from statistics import median
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -6,15 +7,28 @@ from sqlmodel import Session, or_, select
 from ..database import get_session
 from ..models.property import Property
 from ..models.user import User
-from ..rbac import require_permission
+from ..rbac import get_optional_user, require_permission
 from ..schemas.property import (
+    AreaSuggestion,
+    ClosestOptionsBundle,
+    HigherPriceOption,
+    NearbyAreaOption,
     PropertyCreate,
     PropertyDetailRead,
     PropertyRead,
     PropertyReviewRequest,
+    PropertySearchResponse,
     PropertyUpdate,
+    RelaxedFilterOption,
+    TypicalPriceRange,
 )
 from ..services.hydrators import hydrate_properties, hydrate_property_detail
+from ..services.nigeria_locations import (
+    canonical_area_name,
+    get_nearby_areas,
+    is_known_area,
+    suggest_closest_areas,
+)
 from ..services.property_pipeline import (
     create_property_draft,
     review_property,
@@ -26,26 +40,23 @@ from ..services.property_pipeline import (
 router = APIRouter(prefix="/api/properties", tags=["properties"])
 
 
-@router.get("", response_model=List[PropertyRead])
-def list_public_properties(
+def _apply_property_filters(
+    stmt,
+    *,
     listing_type: Optional[str] = None,
     property_type: Optional[str] = None,
     state: Optional[str] = None,
     city: Optional[str] = None,
     area: Optional[str] = None,
-    min_price: Optional[int] = Query(default=None, ge=0),
-    max_price: Optional[int] = Query(default=None, ge=0),
-    bedrooms: Optional[int] = Query(default=None, ge=0),
+    min_price: Optional[int] = None,
+    max_price: Optional[int] = None,
+    bedrooms: Optional[int] = None,
     furnishing: Optional[str] = None,
     title_verified: Optional[bool] = None,
     featured_only: bool = False,
     q: Optional[str] = None,
     sort: str = "newest",
-    session: Session = Depends(get_session),
 ):
-    """Public marketplace endpoint returning ONLY published or reserved properties."""
-    stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
-
     if listing_type:
         stmt = stmt.where(Property.listing_type == listing_type)
     if property_type:
@@ -55,7 +66,7 @@ def list_public_properties(
     if city:
         stmt = stmt.where(Property.city == city)
     if area:
-        stmt = stmt.where(Property.area == area)
+        stmt = stmt.where(Property.area.ilike(area.strip()))
     if min_price is not None:
         stmt = stmt.where(Property.price_ngn >= min_price)
     if max_price is not None:
@@ -88,9 +99,268 @@ def list_public_properties(
         stmt = stmt.order_by(Property.views_count.desc())
     else:
         stmt = stmt.order_by(Property.published_at.desc(), Property.created_at.desc())
+    return stmt
 
+
+@router.get("/search", response_model=PropertySearchResponse)
+def search_public_properties(
+    listing_type: Optional[str] = None,
+    property_type: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    area: Optional[str] = None,
+    min_price: Optional[int] = Query(default=None, ge=0),
+    max_price: Optional[int] = Query(default=None, ge=0),
+    bedrooms: Optional[int] = Query(default=None, ge=0),
+    furnishing: Optional[str] = None,
+    title_verified: Optional[bool] = None,
+    featured_only: bool = False,
+    q: Optional[str] = None,
+    sort: str = "newest",
+    current_user: Optional[User] = Depends(get_optional_user),
+    session: Session = Depends(get_session),
+):
+    """Enhanced customer search returning exact matches, backwards price-swap notice, fuzzy area suggestions, and zero-match Closest Options."""
+    price_swapped = False
+    eff_min = min_price
+    eff_max = max_price
+    if eff_min is not None and eff_max is not None and eff_min > eff_max:
+        eff_min, eff_max = eff_max, eff_min
+        price_swapped = True
+
+    area_not_found = False
+    area_suggestions: List[AreaSuggestion] = []
+    effective_area = area.strip() if area else None
+    if effective_area:
+        if is_known_area(effective_area):
+            effective_area = canonical_area_name(effective_area)
+        else:
+            area_not_found = True
+            area_suggestions = [
+                AreaSuggestion(**s) for s in suggest_closest_areas(effective_area, limit=5)
+            ]
+
+    stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
+    stmt = _apply_property_filters(
+        stmt,
+        listing_type=listing_type,
+        property_type=property_type,
+        state=state,
+        city=city,
+        area=effective_area,
+        min_price=eff_min,
+        max_price=eff_max,
+        bedrooms=bedrooms,
+        furnishing=furnishing,
+        title_verified=title_verified,
+        featured_only=featured_only,
+        q=q,
+        sort=sort,
+    )
     props = session.exec(stmt).all()
-    return hydrate_properties(session, props)
+    uid = current_user.id if current_user else None
+    hydrated_items = hydrate_properties(session, props, current_user_id=uid)
+
+    if hydrated_items:
+        return PropertySearchResponse(
+            items=hydrated_items,
+            price_swapped=price_swapped,
+            effective_min_price=eff_min,
+            effective_max_price=eff_max,
+            area_not_found=area_not_found,
+            area_suggestions=area_suggestions,
+            closest_options=None,
+        )
+
+    # Zero exact matches -> build Closest Options ("Never a dead end")
+    higher_price_opts: List[HigherPriceOption] = []
+    if eff_max is not None and eff_max > 0:
+        hp_stmt = select(Property).where(
+            Property.status.in_(["published", "reserved"]),
+            Property.price_ngn > eff_max,
+            Property.price_ngn <= int(eff_max * 1.5),
+        )
+        hp_stmt = _apply_property_filters(
+            hp_stmt,
+            listing_type=listing_type,
+            property_type=property_type,
+            state=state,
+            city=city,
+            area=effective_area if not area_not_found else None,
+            bedrooms=bedrooms,
+            furnishing=furnishing,
+            title_verified=title_verified,
+            sort="price_asc",
+        )
+        hp_rows = session.exec(hp_stmt).all()[:4]
+        for h_prop in hydrate_properties(session, hp_rows, current_user_id=uid):
+            gap = h_prop.price_ngn - eff_max
+            gap_pct = round((gap / eff_max) * 100, 1)
+            higher_price_opts.append(
+                HigherPriceOption(property=h_prop, price_gap_ngn=gap, price_gap_pct=gap_pct)
+            )
+
+    nearby_area_opts: List[NearbyAreaOption] = []
+    origin_area = effective_area if effective_area and not area_not_found else None
+    if origin_area:
+        neighbors = get_nearby_areas(origin_area, limit=5)
+        neighbor_map = {n["area"]: n for n in neighbors}
+        if neighbor_map:
+            nb_stmt = select(Property).where(
+                Property.status.in_(["published", "reserved"]),
+                Property.area.in_(list(neighbor_map.keys())),
+            )
+            nb_stmt = _apply_property_filters(
+                nb_stmt,
+                listing_type=listing_type,
+                property_type=property_type,
+                min_price=eff_min,
+                max_price=eff_max,
+                bedrooms=bedrooms,
+                furnishing=furnishing,
+                title_verified=title_verified,
+                sort="price_asc",
+            )
+            nb_rows = session.exec(nb_stmt).all()[:4]
+            for n_prop in hydrate_properties(session, nb_rows, current_user_id=uid):
+                meta = neighbor_map.get(n_prop.area, {"distance_km": 5.0, "travel_time_mins": 15})
+                nearby_area_opts.append(
+                    NearbyAreaOption(
+                        property=n_prop,
+                        from_area=origin_area,
+                        distance_km=meta["distance_km"],
+                        travel_time_mins=meta["travel_time_mins"],
+                    )
+                )
+
+    relaxed_opt: Optional[RelaxedFilterOption] = None
+    relax_candidates = []
+    if bedrooms and bedrooms > 0:
+        relax_candidates.append(
+            ("bedrooms", f"Relaxed bedrooms filter (showing any bedrooms instead of {bedrooms}+)")
+        )
+    if property_type:
+        relax_candidates.append(
+            (
+                "property_type",
+                f"Relaxed property type (showing all types instead of {property_type.replace('_', ' ')})",
+            )
+        )
+    if listing_type:
+        relax_candidates.append(
+            (
+                "listing_type",
+                f"Relaxed category (showing all categories instead of {listing_type.replace('_', ' ')})",
+            )
+        )
+    for field_name, label in relax_candidates:
+        r_stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
+        r_stmt = _apply_property_filters(
+            r_stmt,
+            listing_type=None if field_name == "listing_type" else listing_type,
+            property_type=None if field_name == "property_type" else property_type,
+            state=state,
+            city=city,
+            area=effective_area if not area_not_found else None,
+            min_price=eff_min,
+            max_price=eff_max,
+            bedrooms=None if field_name == "bedrooms" else bedrooms,
+            furnishing=furnishing,
+            title_verified=title_verified,
+            sort=sort,
+        )
+        r_rows = session.exec(r_stmt).all()[:4]
+        if r_rows:
+            relaxed_opt = RelaxedFilterOption(
+                relaxed_field=field_name,
+                relaxed_label=label,
+                items=hydrate_properties(session, r_rows, current_user_id=uid),
+            )
+            break
+
+    # Typical prices reality check for chosen area (or state/all)
+    tp_stmt = select(Property.price_ngn).where(Property.status.in_(["published", "reserved"]))
+    tp_label = origin_area or city or state or "Nigeria"
+    if origin_area:
+        tp_stmt = tp_stmt.where(Property.area == origin_area)
+    elif city:
+        tp_stmt = tp_stmt.where(Property.city == city)
+    elif state:
+        tp_stmt = tp_stmt.where(Property.state == state)
+    if listing_type:
+        tp_stmt = tp_stmt.where(Property.listing_type == listing_type)
+    prices = [p for p in session.exec(tp_stmt).all() if p > 0]
+    typical_prices: Optional[TypicalPriceRange] = None
+    if prices:
+        typical_prices = TypicalPriceRange(
+            area=tp_label,
+            listing_type=listing_type,
+            min_price_ngn=int(min(prices)),
+            median_price_ngn=int(median(prices)),
+            max_price_ngn=int(max(prices)),
+            sample_count=len(prices),
+        )
+
+    return PropertySearchResponse(
+        items=[],
+        price_swapped=price_swapped,
+        effective_min_price=eff_min,
+        effective_max_price=eff_max,
+        area_not_found=area_not_found,
+        area_suggestions=area_suggestions,
+        closest_options=ClosestOptionsBundle(
+            higher_price=higher_price_opts,
+            nearby_areas=nearby_area_opts,
+            relaxed_filter=relaxed_opt,
+            typical_prices=typical_prices,
+        ),
+    )
+
+
+@router.get("", response_model=List[PropertyRead])
+def list_public_properties(
+    listing_type: Optional[str] = None,
+    property_type: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    area: Optional[str] = None,
+    min_price: Optional[int] = Query(default=None, ge=0),
+    max_price: Optional[int] = Query(default=None, ge=0),
+    bedrooms: Optional[int] = Query(default=None, ge=0),
+    furnishing: Optional[str] = None,
+    title_verified: Optional[bool] = None,
+    featured_only: bool = False,
+    q: Optional[str] = None,
+    sort: str = "newest",
+    current_user: Optional[User] = Depends(get_optional_user),
+    session: Session = Depends(get_session),
+):
+    """Public marketplace endpoint returning ONLY published or reserved properties."""
+    if min_price is not None and max_price is not None and min_price > max_price:
+        min_price, max_price = max_price, min_price
+    stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
+    stmt = _apply_property_filters(
+        stmt,
+        listing_type=listing_type,
+        property_type=property_type,
+        state=state,
+        city=city,
+        area=area,
+        min_price=min_price,
+        max_price=max_price,
+        bedrooms=bedrooms,
+        furnishing=furnishing,
+        title_verified=title_verified,
+        featured_only=featured_only,
+        q=q,
+        sort=sort,
+    )
+    props = session.exec(stmt).all()
+    return hydrate_properties(
+        session,
+        props,
+        current_user_id=current_user.id if current_user else None,
+    )
 
 
 @router.get("/mine", response_model=List[PropertyRead])
@@ -145,10 +415,83 @@ def list_review_queue(
     return [hydrate_property_detail(session, p) for p in props]
 
 
+@router.get("/{id_or_slug}/similar", response_model=List[PropertyRead])
+def get_similar_properties(
+    id_or_slug: str,
+    limit: int = Query(default=4, ge=1, le=12),
+    current_user: Optional[User] = Depends(get_optional_user),
+    session: Session = Depends(get_session),
+):
+    """Returns similar published properties in the same area (or nearby areas) — used when a listing is sold/removed."""
+    prop = session.exec(
+        select(Property).where(or_(Property.id == id_or_slug, Property.slug == id_or_slug))
+    ).first()
+    uid = current_user.id if current_user else None
+
+    if not prop:
+        fallback = session.exec(
+            select(Property)
+            .where(Property.status.in_(["published", "reserved"]))
+            .order_by(Property.published_at.desc())
+        ).all()[:limit]
+        return hydrate_properties(session, fallback, current_user_id=uid)
+
+    # First try same area
+    same_area = session.exec(
+        select(Property)
+        .where(
+            Property.id != prop.id,
+            Property.status.in_(["published", "reserved"]),
+            Property.area == prop.area,
+        )
+        .order_by(Property.published_at.desc())
+    ).all()
+
+    results = list(same_area)
+    if len(results) < limit:
+        seen_ids = {p.id for p in results} | {prop.id}
+        nearby_names = [n["area"] for n in get_nearby_areas(prop.area, limit=5)]
+        if nearby_names:
+            nearby_rows = session.exec(
+                select(Property)
+                .where(
+                    Property.status.in_(["published", "reserved"]),
+                    Property.area.in_(nearby_names),
+                )
+                .order_by(Property.published_at.desc())
+            ).all()
+            for row in nearby_rows:
+                if row.id not in seen_ids:
+                    results.append(row)
+                    seen_ids.add(row.id)
+                    if len(results) >= limit:
+                        break
+
+    if len(results) < limit:
+        seen_ids = {p.id for p in results} | {prop.id}
+        state_rows = session.exec(
+            select(Property)
+            .where(
+                Property.status.in_(["published", "reserved"]),
+                Property.state == prop.state,
+            )
+            .order_by(Property.published_at.desc())
+        ).all()
+        for row in state_rows:
+            if row.id not in seen_ids:
+                results.append(row)
+                seen_ids.add(row.id)
+                if len(results) >= limit:
+                    break
+
+    return hydrate_properties(session, results[:limit], current_user_id=uid)
+
+
 @router.get("/{id_or_slug}", response_model=PropertyDetailRead)
 def get_property_detail(
     id_or_slug: str,
     increment_view: bool = False,
+    current_user: Optional[User] = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ):
     prop = session.exec(
@@ -161,7 +504,11 @@ def get_property_detail(
         session.add(prop)
         session.commit()
         session.refresh(prop)
-    return hydrate_property_detail(session, prop)
+    return hydrate_property_detail(
+        session,
+        prop,
+        current_user_id=current_user.id if current_user else None,
+    )
 
 
 @router.post("", response_model=PropertyDetailRead, status_code=201)

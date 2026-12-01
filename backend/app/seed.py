@@ -676,7 +676,15 @@ def seed_data(session: Session) -> None:
         ),
     ]
 
-    for p in properties:
+    from .services.nigeria_locations import AREA_COORDINATES
+
+    for idx, p in enumerate(properties):
+        if p.latitude is None and p.area in AREA_COORDINATES:
+            base_lat, base_lng = AREA_COORDINATES[p.area]
+            # Slight deterministic jitter so pins in the same district don't stack directly on top of each other
+            offset = ((idx % 5) - 2) * 0.0022
+            p.latitude = round(base_lat + offset, 6)
+            p.longitude = round(base_lng - offset * 0.8, 6)
         session.add(p)
 
     # Review Logs

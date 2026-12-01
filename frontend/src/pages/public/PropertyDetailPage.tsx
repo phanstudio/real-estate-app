@@ -1,32 +1,165 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, MapPin } from "lucide-react";
-import { useNavigate, useParams } from "react-router-dom";
-import { FeeBreakdownCard, NairaPrice, StatusPill, TitleBadge } from "../../components/ui";
+import {
+  AlertTriangle,
+  BadgeCheck,
+  CheckCircle2,
+  FileCheck2,
+  Heart,
+  MapPin,
+  Star,
+  X,
+} from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { FeeBreakdownCard, StatusPill } from "../../components/ui";
 import { BookInspectionModal, MakeOfferModal } from "../../features/deals";
 import {
+  AmenitiesSection,
+  CertificatesModal,
   MortgageEstimatorCard,
   PartnerContactCard,
   PhotoLightboxModal,
   PropertyBentoGallery,
+  PropertyCard,
+  WhereYoullBeSection,
+  getCertificateLabel,
 } from "../../features/marketplace";
-import { inquiriesApi, propertiesApi } from "../../lib/api";
+import { ReviewModal } from "../../features/reviews/ReviewModal";
+import { inquiriesApi, propertiesApi, reviewsApi, type ReviewSummary } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import type { PropertyDetail } from "../../types";
+import { cn, listingTypeLabel } from "../../lib/format";
+import { consumePendingAction, setPendingAction } from "../../lib/pending-action";
+import type { Property, PropertyDetail } from "../../types";
+
+const AREA_SQM_LISTING_TYPES = new Set(["buy", "land", "off_plan", "commercial"]);
+const FLOORS_LISTING_TYPES = new Set(["buy", "off_plan", "commercial"]);
 
 export function PropertyDetailPage() {
   const { slug } = useParams();
   const navigate = useNavigate();
   const { user, hasPermission } = useAuth();
   const [property, setProperty] = useState<PropertyDetail | null>(null);
+  const [notFound, setNotFound] = useState(false);
+  const [similar, setSimilar] = useState<Property[]>([]);
+  const [saved, setSaved] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [offerOpen, setOfferOpen] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [certsOpen, setCertsOpen] = useState(false);
+  const [reviewsSummary, setReviewsSummary] = useState<ReviewSummary | null>(null);
+  const [agentReviews, setAgentReviews] = useState<ReviewSummary | null>(null);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
     if (!slug) return;
-    propertiesApi.getDetail(slug, true).then(setProperty).catch(() => setProperty(null));
+    let active = true;
+    propertiesApi
+      .getDetail(slug, true)
+      .then((detail) => {
+        if (!active) return;
+        setNotFound(false);
+        setProperty(detail);
+        setSaved(Boolean(detail.is_saved));
+        reviewsApi
+          .listForProperty(detail.id)
+          .then((res) => {
+            if (active) setReviewsSummary(res);
+          })
+          .catch(() => {});
+        const partnerId = detail.agent_id || detail.landlord_id || detail.created_by_id;
+        if (partnerId) {
+          reviewsApi
+            .listForAgent(partnerId)
+            .then((res) => {
+              if (active) setAgentReviews(res);
+            })
+            .catch(() => {});
+        }
+        if (detail.status === "sold" || detail.status === "rented") {
+          propertiesApi
+            .getSimilar(detail.slug, 4)
+            .then((rows) => {
+              if (active) setSimilar(rows);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setProperty(null);
+        setNotFound(true);
+        propertiesApi
+          .getSimilar(slug, 4)
+          .then((rows) => {
+            if (active) setSimilar(rows);
+          })
+          .catch(() => {});
+      });
+    return () => {
+      active = false;
+    };
   }, [slug]);
+
+  // Resume account-gated action seamlessly after sign-in ("Same listing, action done")
+  useEffect(() => {
+    if (!user || !property) return;
+    const action = consumePendingAction();
+    if (!action) return;
+    if (action.scrollY > 0) {
+      requestAnimationFrame(() => window.scrollTo({ top: action.scrollY }));
+    }
+    if (action.type === "save_property" && action.payload?.propertyId === property.id) {
+      propertiesApi
+        .saveProperty(property.id)
+        .then(() => {
+          setSaved(true);
+          setToast("Signed in — listing saved to your Customer Portal!");
+        })
+        .catch(() => {});
+    } else if (action.type === "open_booking" && hasPermission("inspections.book")) {
+      requestAnimationFrame(() => setInspectOpen(true));
+    } else if (action.type === "open_offer" && hasPermission("offers.create")) {
+      requestAnimationFrame(() => setOfferOpen(true));
+    }
+  }, [user, property, hasPermission]);
+
+  if (notFound) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="rounded-3xl border border-amber-200 bg-amber-50 p-6">
+          <div className="flex items-start gap-3">
+            <AlertTriangle size={20} className="mt-0.5 shrink-0 text-amber-800" />
+            <div>
+              <h1 className="font-display text-2xl font-semibold text-ink">
+                This listing has been removed or is no longer available
+              </h1>
+              <p className="mt-1 text-sm text-ink-muted">
+                Don&apos;t worry — here are verified similar properties currently available.
+              </p>
+              <Link
+                to="/properties"
+                className="mt-4 inline-flex rounded-full bg-ink px-4 py-2 text-xs font-medium text-white"
+              >
+                Browse All Properties
+              </Link>
+            </div>
+          </div>
+        </div>
+        {similar.length > 0 && (
+          <section className="mt-10">
+            <h2 className="mb-4 font-display text-xl font-semibold text-ink">
+              Similar Available Listings
+            </h2>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+              {similar.map((item) => (
+                <PropertyCard key={item.id} property={item} />
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
+    );
+  }
 
   if (!property) {
     return (
@@ -34,6 +167,28 @@ export function PropertyDetailPage() {
         Loading property architecture...
       </div>
     );
+  }
+
+  async function handleToggleSave() {
+    if (!property) return;
+    if (!user) {
+      setPendingAction({
+        type: "save_property",
+        returnTo: `/properties/${property.slug}`,
+        payload: { propertyId: property.id },
+      });
+      navigate("/login", { state: { from: `/properties/${property.slug}` } });
+      return;
+    }
+    if (saved) {
+      await propertiesApi.unsaveProperty(property.id);
+      setSaved(false);
+      setToast("Removed from your saved listings.");
+    } else {
+      await propertiesApi.saveProperty(property.id);
+      setSaved(true);
+      setToast("Saved to your Customer Portal!");
+    }
   }
 
   async function handleStartChat() {
@@ -47,14 +202,116 @@ export function PropertyDetailPage() {
   }
 
   const canTransact = property.status === "published" || property.status === "reserved";
+  const partner = property.agent ?? property.landlord ?? property.creator;
+  const partnerInitials = (partner?.name ?? "U")
+    .split(" ")
+    .map((p) => p[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  const showAreaSqm =
+    property.area_sqm > 0 && AREA_SQM_LISTING_TYPES.has(property.listing_type);
+  const showFloors =
+    property.floors > 1 && FLOORS_LISTING_TYPES.has(property.listing_type);
+
+  const specItems: string[] = [];
+  if (property.bedrooms > 0) {
+    specItems.push(`${property.bedrooms} ${property.bedrooms === 1 ? "bed" : "beds"}`);
+  }
+  if (property.bathrooms > 0) {
+    specItems.push(`${property.bathrooms} ${property.bathrooms === 1 ? "bath" : "baths"}`);
+  }
+  if (property.parking_spaces > 0) {
+    specItems.push(`${property.parking_spaces} parking`);
+  }
+  if (showAreaSqm) {
+    specItems.push(`${property.area_sqm} m²`);
+  }
+  if (showFloors) {
+    specItems.push(`${property.floors} floors`);
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {toast && (
-        <div className="mb-4 flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
-          <CheckCircle2 size={15} /> {toast}
+        <div className="fixed right-6 bottom-6 z-50 flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950 shadow-lg">
+          <span className="flex items-center gap-2">
+            <CheckCircle2 size={15} className="shrink-0 text-emerald-700" /> {toast}
+          </span>
+          <button
+            type="button"
+            onClick={() => setToast("")}
+            className="rounded-full p-1 text-emerald-800 hover:bg-emerald-100"
+            aria-label="Dismiss notification"
+          >
+            <X size={13} />
+          </button>
         </div>
       )}
+
+      {(property.status === "sold" || property.status === "rented") && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-xs text-amber-900">
+          <span className="flex items-center gap-2 font-medium">
+            <AlertTriangle size={15} />
+            This property has been {property.status}. Explore similar available listings in{" "}
+            <strong>{property.area || property.city}</strong> below.
+          </span>
+          <Link
+            to={`/properties?state=${encodeURIComponent(property.state)}&area=${encodeURIComponent(property.area)}`}
+            className="rounded-full bg-amber-900 px-3 py-1 text-[11px] font-medium text-white"
+          >
+            View {property.area || property.city} Listings
+          </Link>
+        </div>
+      )}
+
+      {/* Airbnb-style Title Header above gallery */}
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-stone px-3 py-1 text-[11px] font-semibold text-ink">
+              {listingTypeLabel(property.listing_type)}
+            </span>
+            {["reserved", "sold", "rented"].includes(property.status) && (
+              <StatusPill status={property.status} />
+            )}
+          </div>
+          <h1 className="mt-2.5 font-display text-3xl font-semibold tracking-tight text-ink">
+            {property.title}
+          </h1>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1 font-medium text-ink">
+              <Star size={13} className="fill-amber-400 text-amber-400" />
+              {agentReviews && agentReviews.average_rating !== null && agentReviews.total_reviews > 0
+                ? `${agentReviews.average_rating.toFixed(1)} · ${agentReviews.total_reviews} ${
+                    agentReviews.total_reviews === 1 ? "review" : "reviews"
+                  }`
+                : "New listing"}
+            </span>
+            <span>·</span>
+            <span className="inline-flex items-center gap-1">
+              <MapPin size={13} />
+              {property.area ? `${property.area}, ` : ""}
+              {property.city}, {property.state}
+            </span>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void handleToggleSave()}
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-medium transition-colors",
+            saved
+              ? "border-rose-200 bg-rose-50 text-rose-700"
+              : "border-line bg-white text-ink hover:bg-stone",
+          )}
+        >
+          <Heart size={13} className={saved ? "fill-rose-600 text-rose-600" : ""} />
+          {saved ? "Saved" : "Save"}
+        </button>
+      </div>
 
       <PropertyBentoGallery
         title={property.title}
@@ -63,85 +320,175 @@ export function PropertyDetailPage() {
       />
 
       <div className="mt-8 grid gap-10 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-8">
+        <div className="space-y-7 lg:col-span-8">
+          {/* Human-friendly specs & Agent strip */}
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <StatusPill status={property.status} />
-                <TitleBadge docType={property.title_document_type} verified={property.title_verified} />
-              </div>
-              <h1 className="mt-3 font-display text-3xl font-semibold text-ink">
-                {property.title}
-              </h1>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-muted">
-                <MapPin size={14} /> {property.address || `${property.area}, ${property.city}, ${property.state}`}
-              </p>
+              <h2 className="font-display text-xl font-semibold text-ink">
+                {property.property_type.replaceAll("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}{" "}
+                in {property.area || property.city}
+              </h2>
+              {specItems.length > 0 && (
+                <p className="mt-1 text-sm text-ink-muted">{specItems.join(" · ")}</p>
+              )}
             </div>
-            <NairaPrice
-              amount={property.price_ngn}
-              period={property.rent_period}
-              className="text-3xl font-bold"
-            />
           </div>
 
-          <div className="flex flex-wrap gap-6 border-b border-line pb-6 text-sm text-ink-muted">
-            {property.area_sqm > 0 && (
-              <span>
-                <strong className="font-mono text-xl text-ink">{property.area_sqm}</strong> m²
+          {/* Meet your Agent */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-stone/40 p-5">
+            <div className="flex items-center gap-3.5">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink text-sm font-semibold text-white">
+                {partnerInitials}
               </span>
-            )}
-            <span>
-              <strong className="font-mono text-xl text-ink">{property.floors}</strong> floors
-            </span>
-            <span>
-              <strong className="font-mono text-xl text-ink">{property.bedrooms}</strong> beds
-            </span>
-            <span>
-              <strong className="font-mono text-xl text-ink">{property.bathrooms}</strong> baths
-            </span>
-            <span>
-              <strong className="font-mono text-xl text-ink">{property.parking_spaces}</strong> parking
-            </span>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-sm font-semibold text-ink">
+                    Listed by {partner?.agency_name || partner?.name || "Urbanova Partner"}
+                  </p>
+                  {partner?.is_verified_partner && (
+                    <BadgeCheck size={15} className="text-emerald-600" />
+                  )}
+                </div>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {partner?.name} · <span className="capitalize">{partner?.role}</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink">
+              <Star size={13} className="fill-amber-400 text-amber-400" />
+              {agentReviews && agentReviews.average_rating !== null && agentReviews.total_reviews > 0 ? (
+                <span>
+                  <strong>{agentReviews.average_rating.toFixed(1)}</strong> ({agentReviews.total_reviews}{" "}
+                  {agentReviews.total_reviews === 1 ? "agent review" : "agent reviews"})
+                </span>
+              ) : (
+                <span className="text-ink-muted">No agent reviews yet</span>
+              )}
+            </div>
           </div>
 
+          {/* Description */}
           <div>
-            <h2 className="text-base font-semibold text-ink">Architectural Overview</h2>
-            <p className="mt-2 leading-relaxed text-ink-muted">
+            <h2 className="font-display text-xl font-semibold text-ink">About this property</h2>
+            <p className="mt-2.5 leading-relaxed text-ink-muted">
               {property.description || property.summary}
             </p>
           </div>
 
-          {property.amenities.length > 0 && (
-            <div>
-              <h2 className="mb-3 text-base font-semibold text-ink">Amenities & Infrastructure</h2>
-              <div className="flex flex-wrap gap-2">
-                {property.amenities.map((a) => (
-                  <span
-                    key={a}
-                    className="rounded-full border border-line bg-stone px-3.5 py-1.5 text-xs font-medium text-ink"
-                  >
-                    {a}
-                  </span>
+          {/* Airbnb-style Icon + Name Amenities */}
+          <AmenitiesSection amenities={property.amenities} />
+
+          {/* Dedicated Title & Certificates Section + Popup Trigger */}
+          <section className="border-t border-line pt-7">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl border border-line bg-white p-5">
+              <div className="flex items-start gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-stone text-ink">
+                  <FileCheck2 size={18} />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-ink">Title &amp; Certificates</h2>
+                  <p className="mt-0.5 text-xs text-ink-muted">
+                    {getCertificateLabel(property.title_document_type)}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCertsOpen(true)}
+                className="rounded-xl border border-ink px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-stone"
+              >
+                Certificates
+              </button>
+            </div>
+          </section>
+
+          <div id="fee-breakdown" className="border-t border-line pt-7">
+            <FeeBreakdownCard
+              baseAmount={property.price_ngn}
+              agencyFee={property.agency_fee_ngn}
+              legalFee={property.legal_fee_ngn}
+              cautionFee={property.caution_fee_ngn}
+              serviceCharge={property.service_charge_ngn}
+            />
+          </div>
+
+          {/* Where you'll be */}
+          <WhereYoullBeSection property={property} />
+
+          {/* Verified Customer Reviews */}
+          <div className="rounded-3xl border border-line bg-white p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-ink">Verified Customer Reviews</h2>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  {reviewsSummary && reviewsSummary.total_reviews > 0
+                    ? `${reviewsSummary.average_rating} / 5 average across ${reviewsSummary.total_reviews} verified viewing(s)`
+                    : "Only customers who completed a viewing or closing can publish a review."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!user) {
+                    navigate("/login", { state: { from: `/properties/${property.slug}` } });
+                    return;
+                  }
+                  setReviewOpen(true);
+                }}
+                className="rounded-full border border-line bg-stone px-4 py-1.5 text-xs font-medium text-ink hover:bg-white"
+              >
+                Write a Verified Review
+              </button>
+            </div>
+            {reviewsSummary && reviewsSummary.reviews.length > 0 && (
+              <div className="mt-4 space-y-3">
+                {reviewsSummary.reviews.map((rev) => (
+                  <div key={rev.id} className="rounded-2xl border border-line bg-stone/40 p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-ink">
+                        {rev.customer?.name ?? "Verified Customer"}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                        <Star size={12} className="fill-amber-400 text-amber-400" /> {rev.rating}.0
+                      </span>
+                    </div>
+                    {rev.tags.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {rev.tags.map((t) => (
+                          <span
+                            key={t}
+                            className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium text-ink-muted"
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <p className="mt-2 text-xs leading-relaxed text-ink-muted">{rev.comment}</p>
+                  </div>
                 ))}
               </div>
-            </div>
-          )}
-
-          <FeeBreakdownCard
-            baseAmount={property.price_ngn}
-            agencyFee={property.agency_fee_ngn}
-            legalFee={property.legal_fee_ngn}
-            cautionFee={property.caution_fee_ngn}
-            serviceCharge={property.service_charge_ngn}
-          />
+            )}
+          </div>
         </div>
 
-        <aside className="space-y-5 lg:col-span-4">
+        {/* Sticky Airbnb-style Right Sidebar */}
+        <aside className="space-y-5 self-start lg:sticky lg:top-24 lg:col-span-4">
           <PartnerContactCard
             property={property}
             canTransact={canTransact}
+            agentRating={agentReviews?.average_rating ?? null}
+            agentReviewCount={agentReviews?.total_reviews ?? 0}
             onMakeOffer={() => {
-              if (!user) return navigate("/login", { state: { from: `/properties/${property.slug}` } });
+              if (!user) {
+                setPendingAction({
+                  type: "open_offer",
+                  returnTo: `/properties/${property.slug}`,
+                  payload: { propertyId: property.id },
+                });
+                return navigate("/login", { state: { from: `/properties/${property.slug}` } });
+              }
               if (!hasPermission("offers.create")) {
                 setToast("Only Customer or Admin accounts can place offers on listings.");
                 return;
@@ -149,7 +496,14 @@ export function PropertyDetailPage() {
               setOfferOpen(true);
             }}
             onBookInspection={() => {
-              if (!user) return navigate("/login", { state: { from: `/properties/${property.slug}` } });
+              if (!user) {
+                setPendingAction({
+                  type: "open_booking",
+                  returnTo: `/properties/${property.slug}`,
+                  payload: { propertyId: property.id },
+                });
+                return navigate("/login", { state: { from: `/properties/${property.slug}` } });
+              }
               if (!hasPermission("inspections.book")) {
                 setToast("Switch to a Customer account to book an inspection.");
                 return;
@@ -164,12 +518,32 @@ export function PropertyDetailPage() {
         </aside>
       </div>
 
+      {(property.status === "sold" || property.status === "rented") && similar.length > 0 && (
+        <section className="mt-12 border-t border-line pt-8">
+          <h2 className="mb-4 font-display text-2xl font-semibold text-ink">
+            Similar Available in {property.area || property.city}
+          </h2>
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {similar.map((item) => (
+              <PropertyCard key={item.id} property={item} />
+            ))}
+          </div>
+        </section>
+      )}
+
       <PhotoLightboxModal
         open={lightboxIdx !== null}
         images={property.images}
         index={lightboxIdx ?? 0}
         onIndexChange={setLightboxIdx}
         onClose={() => setLightboxIdx(null)}
+      />
+      <CertificatesModal
+        open={certsOpen}
+        onClose={() => setCertsOpen(false)}
+        propertyTitle={property.title}
+        docType={property.title_document_type}
+        docUrl={property.title_document_url}
       />
       <MakeOfferModal
         open={offerOpen}
@@ -182,6 +556,19 @@ export function PropertyDetailPage() {
         onClose={() => setInspectOpen(false)}
         property={property}
         onSuccess={() => setToast("Inspection request sent to the representative.")}
+      />
+      <ReviewModal
+        open={reviewOpen}
+        onClose={() => setReviewOpen(false)}
+        propertyId={property.id}
+        propertyTitle={property.title}
+        onSubmitted={(status, flagReason) => {
+          if (status === "held") {
+            setToast(`Your review was held by moderation: ${flagReason ?? "Policy check"}`);
+          } else {
+            setToast("Verified review submitted for moderation!");
+          }
+        }}
       />
     </div>
   );

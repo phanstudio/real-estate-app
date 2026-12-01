@@ -72,7 +72,21 @@ export interface Transaction {
 }
 
 export type InspectionMode = "in_person" | "video_call";
-export type InspectionStatus = "requested" | "confirmed" | "completed" | "cancelled";
+export type InspectionStatus =
+  | "requested"
+  | "confirmed"
+  | "completed"
+  | "cancelled"
+  | "no_show"
+  | "rebooked";
+
+export interface PrioritySlotOption {
+  host_id: string;
+  host_name: string;
+  agency_name?: string | null;
+  is_same_agent: boolean;
+  scheduled_at: string;
+}
 
 export interface Inspection {
   id: string;
@@ -83,6 +97,13 @@ export interface Inspection {
   mode: InspectionMode;
   status: InspectionStatus;
   notes: string;
+  cancelled_by_role?: string | null;
+  cancellation_reason?: string;
+  notice_minutes?: number | null;
+  is_no_show?: boolean;
+  priority_rebook_eligible?: boolean;
+  priority_rebook_of_id?: string | null;
+  follow_up_prompted?: boolean;
   created_at: string;
   property?: PropertyTiny | null;
   customer?: UserSummary | null;

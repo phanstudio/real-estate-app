@@ -7,6 +7,7 @@ import {
   LogOut,
   MessageSquare,
   ReceiptText,
+  ShieldAlert,
   ShieldCheck,
   Store,
   Users,
@@ -29,6 +30,7 @@ const NAV_SECTIONS: { heading: string; items: NavItem[] }[] = [
     items: [
       { label: "Overview", to: "/admin", icon: LayoutDashboard, permission: "dashboard.admin", end: true },
       { label: "Review Pipeline", to: "/admin/reviews", icon: ClipboardCheck, permission: "properties.review" },
+      { label: "Ops Review Queue", to: "/admin/ops", icon: ShieldAlert, permission: "ops.review" },
       { label: "Buyer Ledger", to: "/admin/ledger", icon: ReceiptText, permission: "transactions.view_all" },
       { label: "All Properties", to: "/admin/properties", icon: Building2, permission: "properties.manage_all" },
       { label: "Users & RBAC", to: "/admin/users", icon: Users, permission: "users.manage" },

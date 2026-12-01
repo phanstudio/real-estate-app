@@ -1,12 +1,24 @@
-import { Bath, BedDouble, MapPin, Maximize2 } from "lucide-react";
+import { useState } from "react";
+import { Bath, BedDouble, Building2, Heart, MapPin, Maximize2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { resolveMediaUrl } from "../../lib/api";
-import { listingTypeLabel } from "../../lib/format";
+import { cn, listingTypeLabel } from "../../lib/format";
 import type { Property } from "../../types";
-import { NairaPrice, StatusPill, TitleBadge } from "../../components/ui";
+import { NairaPrice, StatusPill } from "../../components/ui";
+import { getCertificateLabel } from "./CertificatesModal";
 
-export function PropertyCard({ property }: { property: Property }) {
+const AREA_SQM_LISTING_TYPES = new Set(["buy", "land", "off_plan", "commercial"]);
+
+interface PropertyCardProps {
+  property: Property;
+  onToggleSave?: (propertyId: string, currentlySaved: boolean) => void;
+}
+
+export function PropertyCard({ property, onToggleSave }: PropertyCardProps) {
   const cover = resolveMediaUrl(property.images[0]);
+  const [imgFailed, setImgFailed] = useState(false);
+  const showAreaSqm =
+    property.area_sqm > 0 && AREA_SQM_LISTING_TYPES.has(property.listing_type);
 
   return (
     <Link
@@ -14,15 +26,18 @@ export function PropertyCard({ property }: { property: Property }) {
       className="group flex flex-col overflow-hidden rounded-3xl border border-line bg-white transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-lg"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-stone">
-        {cover ? (
+        {cover && !imgFailed ? (
           <img
             src={cover}
             alt={property.title}
+            loading="lazy"
+            onError={() => setImgFailed(true)}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="flex h-full items-center justify-center text-xs text-ink-faint">
-            No photo
+          <div className="flex h-full flex-col items-center justify-center gap-1.5 text-xs text-ink-faint">
+            <Building2 size={22} />
+            <span>{imgFailed ? "Image unavailable" : "No photo"}</span>
           </div>
         )}
         <div className="absolute top-3 left-3 flex items-center gap-1.5">
@@ -31,8 +46,27 @@ export function PropertyCard({ property }: { property: Property }) {
           </span>
           {property.status === "reserved" && <StatusPill status="reserved" />}
         </div>
+        {onToggleSave && (
+          <button
+            type="button"
+            aria-label={property.is_saved ? "Remove saved listing" : "Save listing"}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onToggleSave(property.id, Boolean(property.is_saved));
+            }}
+            className={cn(
+              "absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/95 shadow-xs transition-colors hover:bg-white",
+              property.is_saved ? "text-rose-600" : "text-ink-muted hover:text-ink",
+            )}
+          >
+            <Heart size={14} className={property.is_saved ? "fill-rose-600" : ""} />
+          </button>
+        )}
         <div className="absolute bottom-3 left-3">
-          <TitleBadge docType={property.title_document_type} verified={property.title_verified} compact />
+          <span className="rounded-full bg-white/95 px-2.5 py-1 text-[11px] font-medium text-ink shadow-xs">
+            {getCertificateLabel(property.title_document_type).split(" (")[0]}
+          </span>
         </div>
       </div>
 
@@ -66,7 +100,7 @@ export function PropertyCard({ property }: { property: Property }) {
               <Bath size={13} /> {property.bathrooms} ba
             </span>
           )}
-          {property.area_sqm > 0 && (
+          {showAreaSqm && (
             <span className="inline-flex items-center gap-1 font-mono">
               <Maximize2 size={12} /> {property.area_sqm} m²
             </span>

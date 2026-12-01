@@ -16,6 +16,9 @@ class User(SQLModel, table=True):
     avatar_url: Optional[str] = None
     is_verified_partner: bool = Field(default=False)
     is_active: bool = Field(default=True)
+    warning_count: int = Field(default=0)
+    ranking_penalty: int = Field(default=0)
+    is_suspended: bool = Field(default=False)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 

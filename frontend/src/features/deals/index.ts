@@ -6,3 +6,4 @@ export * from "./PendingConfirmationsStrip";
 export * from "./BuyerLedgerFilters";
 export * from "./BuyerLedgerTable";
 export * from "./TransactionDetailDrawer";
+export * from "./PriorityRebookModal";

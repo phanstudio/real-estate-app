@@ -1,0 +1,318 @@
+from datetime import datetime, timedelta
+from pathlib import Path
+import tempfile
+import unittest
+
+from fastapi.testclient import TestClient
+from sqlmodel import SQLModel, Session, create_engine
+
+from app.database import get_session
+from app.main import app
+from app.seed import DEMO_PASSWORD, seed_data
+
+
+class CustomerFlowsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp_dir = tempfile.TemporaryDirectory()
+        db_path = Path(self.tmp_dir.name) / "test_flows.db"
+        self.engine = create_engine(
+            f"sqlite:///{db_path}",
+            connect_args={"check_same_thread": False},
+        )
+        SQLModel.metadata.create_all(self.engine)
+        with Session(self.engine) as session:
+            seed_data(session)
+
+        def override_session():
+            with Session(self.engine) as session:
+                yield session
+
+        app.dependency_overrides[get_session] = override_session
+        self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        app.dependency_overrides.clear()
+        self.engine.dispose()
+        self.tmp_dir.cleanup()
+
+    def _login(self, email: str) -> dict:
+        res = self.client.post(
+            "/api/auth/login",
+            json={"email": email, "password": DEMO_PASSWORD},
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        return res.json()
+
+    def _headers(self, email: str) -> dict:
+        return {"Authorization": f"Bearer {self._login(email)['token']}"}
+
+    def test_phase1_search_backwards_price_fuzzy_area_and_closest_options(self) -> None:
+        # 1. Backwards price range auto-swap
+        res = self.client.get(
+            "/api/properties/search",
+            params={"min_price": 900_000_000, "max_price": 500_000_000},
+        )
+        self.assertEqual(res.status_code, 200, res.text)
+        data = res.json()
+        self.assertTrue(data["price_swapped"])
+        self.assertEqual(data["effective_min_price"], 500_000_000)
+        self.assertEqual(data["effective_max_price"], 900_000_000)
+        self.assertGreaterEqual(len(data["items"]), 1)
+
+        # 2. Unlisted area suggests closest listed areas
+        fuzzy = self.client.get("/api/properties/search", params={"area": "Ikoyii"})
+        self.assertEqual(fuzzy.status_code, 200)
+        fdata = fuzzy.json()
+        self.assertTrue(fdata["area_not_found"])
+        suggested_names = [s["area"] for s in fdata["area_suggestions"]]
+        self.assertIn("Ikoyi", suggested_names)
+
+        # 3. Zero exact matches -> Closest Options bundle (higher_price, typical_prices, relaxed_filter)
+        zero = self.client.get(
+            "/api/properties/search",
+            params={
+                "listing_type": "buy",
+                "area": "Ikoyi",
+                "max_price": 550_000_000,
+                "bedrooms": 5,
+            },
+        )
+        self.assertEqual(zero.status_code, 200, zero.text)
+        zdata = zero.json()
+        self.assertEqual(len(zdata["items"]), 0)
+        bundle = zdata["closest_options"]
+        self.assertIsNotNone(bundle)
+        self.assertGreaterEqual(len(bundle["higher_price"]), 1)
+        self.assertEqual(bundle["higher_price"][0]["price_gap_ngn"], 130_000_000)
+        self.assertIsNotNone(bundle["typical_prices"])
+        self.assertEqual(bundle["typical_prices"]["area"], "Ikoyi")
+
+        # 4. Nearest area lookup (Lagos Island coords -> Ikoyi/VI)
+        near = self.client.get("/api/catalog/nearest-area", params={"lat": 6.454, "lng": 3.435})
+        self.assertEqual(near.status_code, 200)
+        self.assertEqual(near.json()["match"]["area"], "Ikoyi")
+
+        # 5. Similar properties for a sold listing
+        sim = self.client.get("/api/properties/chevron-stone-terrace-lagos/similar")
+        self.assertEqual(sim.status_code, 200)
+        self.assertGreaterEqual(len(sim.json()), 1)
+
+    def test_phase1_and_2_saved_alerts_and_notifications(self) -> None:
+        cust_h = self._headers("customer@urbanova.ng")
+
+        # Save & list saved property
+        saved = self.client.post("/api/saved-properties/prop-ikoyi-1", headers=cust_h)
+        self.assertEqual(saved.status_code, 201, saved.text)
+        self.assertTrue(saved.json()["property"]["is_saved"])
+
+        # Create search alert -> creates confirmation notification + delivery logs
+        alert = self.client.post(
+            "/api/alerts",
+            headers=cust_h,
+            json={"filters": {"area": "Ikoyi", "listing_type": "buy", "max_price": 500_000_000}},
+        )
+        self.assertEqual(alert.status_code, 201, alert.text)
+
+        notifs = self.client.get("/api/notifications", headers=cust_h)
+        self.assertEqual(notifs.status_code, 200)
+        items = notifs.json()
+        self.assertGreaterEqual(len(items), 1)
+        alert_notif = next(n for n in items if n["category"] == "search_alert")
+
+        # Verify delivery logs record in_app, fcm_push, and email_resend (never sms)
+        logs = self.client.get(
+            f"/api/notifications/{alert_notif['id']}/delivery-logs", headers=cust_h
+        )
+        self.assertEqual(logs.status_code, 200)
+        channels = {l["channel"] for l in logs.json()}
+        self.assertEqual(channels, {"in_app", "fcm_push", "email_resend"})
+
+        # Register FCM web push token
+        reg = self.client.post(
+            "/api/notifications/push-tokens",
+            headers=cust_h,
+            json={"token": "fcm-test-token-123", "device_label": "Chrome Desktop"},
+        )
+        self.assertEqual(reg.status_code, 201)
+
+    def test_phase3_agent_cancellations_priority_rebook_and_ops_pattern_flag(self) -> None:
+        cust_h = self._headers("customer@urbanova.ng")
+        agent_h = self._headers("agent@urbanova.ng")
+        admin_h = self._headers("admin@urbanova.ng")
+
+        # Book & cancel 3 inspections by agent -> triggers 3-in-30-days Ops Review Case
+        first_insp_id = ""
+        for idx in range(3):
+            booked = self.client.post(
+                "/api/inspections",
+                headers=cust_h,
+                json={
+                    "property_id": "prop-ikoyi-1",
+                    "scheduled_at": (datetime.utcnow() + timedelta(days=2 + idx)).isoformat(),
+                    "mode": "in_person",
+                    "notes": f"Viewing #{idx + 1}",
+                },
+            )
+            self.assertEqual(booked.status_code, 201, booked.text)
+            insp_id = booked.json()["id"]
+            if idx == 0:
+                first_insp_id = insp_id
+
+            cancelled = self.client.post(
+                f"/api/inspections/{insp_id}/cancel-or-noshow",
+                headers=agent_h,
+                json={"reason": f"Traffic delay #{idx + 1}", "is_no_show": False},
+            )
+            self.assertEqual(cancelled.status_code, 200, cancelled.text)
+            self.assertTrue(cancelled.json()["priority_rebook_eligible"])
+
+        # Customer gets priority slots (same agent + new verified agent) and priority rebooks
+        slots_res = self.client.get(
+            f"/api/inspections/{first_insp_id}/priority-slots", headers=cust_h
+        )
+        self.assertEqual(slots_res.status_code, 200, slots_res.text)
+        slots = slots_res.json()
+        self.assertTrue(any(s["is_same_agent"] for s in slots))
+        self.assertTrue(any(not s["is_same_agent"] for s in slots))
+
+        new_agent_slot = next(s for s in slots if not s["is_same_agent"])
+        rebook = self.client.post(
+            f"/api/inspections/{first_insp_id}/priority-rebook",
+            headers=cust_h,
+            json={
+                "host_id": new_agent_slot["host_id"],
+                "scheduled_at": new_agent_slot["scheduled_at"],
+                "mode": "in_person",
+            },
+        )
+        self.assertEqual(rebook.status_code, 201, rebook.text)
+        self.assertEqual(rebook.json()["status"], "confirmed")
+        self.assertEqual(rebook.json()["priority_rebook_of_id"], first_insp_id)
+
+        # Customer cannot view ops-only agent record
+        forbid = self.client.get("/api/ops/agents/u-agent-1/record", headers=cust_h)
+        self.assertEqual(forbid.status_code, 403)
+
+        # Admin sees auto-flagged OpsReviewCase (cancellation_pattern) and resolves with warning
+        cases = self.client.get(
+            "/api/ops/cases", params={"trigger_type": "cancellation_pattern"}, headers=admin_h
+        )
+        self.assertEqual(cases.status_code, 200)
+        self.assertGreaterEqual(len(cases.json()), 1)
+        case_id = cases.json()[0]["id"]
+
+        resolved = self.client.post(
+            f"/api/ops/cases/{case_id}/resolve",
+            headers=admin_h,
+            json={"outcome": "warning", "notes": "Please maintain viewing reliability."},
+        )
+        self.assertEqual(resolved.status_code, 200, resolved.text)
+        self.assertEqual(resolved.json()["outcome"], "warning")
+
+        record = self.client.get("/api/ops/agents/u-agent-1/record", headers=admin_h)
+        self.assertEqual(record.status_code, 200)
+        self.assertEqual(record.json()["warning_count"], 1)
+        self.assertEqual(record.json()["cancellations_total"], 3)
+
+    def test_phase4_verified_reviews_moderation_dispute_and_dismiss_once(self) -> None:
+        cust_h = self._headers("customer@urbanova.ng")
+        agent_h = self._headers("agent@urbanova.ng")
+        admin_h = self._headers("admin@urbanova.ng")
+
+        # 1. Unverified customer cannot review a property without a completed viewing
+        unverified = self.client.post(
+            "/api/reviews",
+            headers=cust_h,
+            json={"property_id": "prop-banana-2", "rating": 5, "comment": "Looks nice online"},
+        )
+        self.assertEqual(unverified.status_code, 403)
+        self.assertIn("support@urbanova.ng", unverified.json()["detail"])
+
+        # 2. Complete a viewing -> generates pending review prompt
+        booked = self.client.post(
+            "/api/inspections",
+            headers=cust_h,
+            json={
+                "property_id": "prop-banana-2",
+                "scheduled_at": (datetime.utcnow() + timedelta(days=1)).isoformat(),
+                "mode": "in_person",
+            },
+        )
+        insp_id = booked.json()["id"]
+        done = self.client.patch(
+            f"/api/inspections/{insp_id}",
+            headers=agent_h,
+            json={"status": "completed"},
+        )
+        self.assertEqual(done.status_code, 200)
+
+        prompts = self.client.get("/api/reviews/pending-prompts", headers=cust_h).json()
+        self.assertEqual(len(prompts), 1)
+        prompt_id = prompts[0]["id"]
+
+        # Dismiss once -> reminds once; dismiss twice -> never nags again
+        d1 = self.client.post(f"/api/reviews/prompts/{prompt_id}/dismiss", headers=cust_h)
+        self.assertEqual(d1.status_code, 200)
+        self.assertEqual(d1.json()["dismiss_count"], 1)
+        d2 = self.client.post(f"/api/reviews/prompts/{prompt_id}/dismiss", headers=cust_h)
+        self.assertEqual(d2.status_code, 200)
+        self.assertEqual(d2.json()["dismiss_count"], 2)
+        self.assertEqual(len(self.client.get("/api/reviews/pending-prompts", headers=cust_h).json()), 0)
+
+        # 3. Auto-moderation holds abusive review & notifies reviewer
+        abusive = self.client.post(
+            "/api/reviews",
+            headers=cust_h,
+            json={
+                "property_id": "prop-banana-2",
+                "rating": 1,
+                "comment": "Total scammer wasted my time!",
+            },
+        )
+        self.assertEqual(abusive.status_code, 201)
+        self.assertEqual(abusive.json()["moderation_status"], "held")
+        self.assertIsNotNone(abusive.json()["auto_flag_reason"])
+
+        # 4. Clean review goes to human moderation, then publishes
+        clean = self.client.post(
+            "/api/reviews",
+            headers=cust_h,
+            json={
+                "property_id": "prop-banana-2",
+                "rating": 4,
+                "tags": ["Punctual", "Accurate listing"],
+                "comment": "Very professional tour and transparent fee breakdown.",
+            },
+        )
+        self.assertEqual(clean.status_code, 201)
+        self.assertEqual(clean.json()["moderation_status"], "pending_moderation")
+        rev_id = clean.json()["id"]
+
+        pub = self.client.post(
+            f"/api/reviews/{rev_id}/moderate",
+            headers=admin_h,
+            json={"decision": "publish"},
+        )
+        self.assertEqual(pub.status_code, 200)
+        self.assertEqual(pub.json()["moderation_status"], "published")
+
+        # 5. Agent disputes published review -> Ops keeps or removes
+        dispute = self.client.post(
+            f"/api/reviews/{rev_id}/dispute",
+            headers=agent_h,
+            json={"reason": "Customer confused this unit with another tower."},
+        )
+        self.assertEqual(dispute.status_code, 201)
+        dispute_id = dispute.json()["id"]
+
+        resolved = self.client.post(
+            f"/api/reviews/disputes/{dispute_id}/resolve",
+            headers=admin_h,
+            json={"decision": "keep", "notes": "Verified viewing record matches."},
+        )
+        self.assertEqual(resolved.status_code, 200)
+        self.assertEqual(resolved.json()["status"], "kept")
+
+
+if __name__ == "__main__":
+    unittest.main()
