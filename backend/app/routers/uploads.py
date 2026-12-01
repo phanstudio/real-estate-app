@@ -1,0 +1,43 @@
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+
+from ..config import get_settings
+from ..models.user import User
+from ..rbac import get_current_user
+from ..security import new_id
+
+router = APIRouter(prefix="/api/uploads", tags=["uploads"])
+settings = get_settings()
+
+ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+
+
+@router.post("")
+async def upload_file(
+    file: UploadFile = File(...),
+    _: User = Depends(get_current_user),
+):
+    ext = Path(file.filename or "").suffix.lower()
+    if ext not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Unsupported file type '{ext}'. Allowed: jpg, jpeg, png, webp, pdf",
+        )
+
+    content = await file.read()
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=400, detail="File exceeds 10 MB upload limit")
+
+    upload_dir = Path(settings.uploads_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = f"{new_id()}{ext}"
+    target_path = upload_dir / safe_name
+    target_path.write_bytes(content)
+
+    return {
+        "url": f"/uploads/{safe_name}",
+        "filename": file.filename or safe_name,
+        "content_type": file.content_type or "application/octet-stream",
+    }

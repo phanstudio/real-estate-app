@@ -1,33 +1,71 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { DashboardLayout } from "./components/layout/DashboardLayout";
+import { PublicLayout } from "./components/layout/PublicLayout";
+import { RequireAuth } from "./components/layout/RequireAuth";
 import { AuthProvider } from "./lib/auth-context";
-import { RequireAuth } from "./components/RequireAuth";
-import { Layout } from "./components/Layout";
-import { Login } from "./pages/Login";
-import { Home } from "./pages/Home";
-import { Projects } from "./pages/Projects";
-import { ProjectDetail } from "./pages/ProjectDetail";
-import { Tasks } from "./pages/Tasks";
-import { Community } from "./pages/Community";
-import { Chat } from "./pages/Chat";
-import { Regions } from "./pages/Regions";
+import { CustomerPortalPage } from "./pages/account/CustomerPortalPage";
+import { AdminBuyerLedgerPage } from "./pages/admin/AdminBuyerLedgerPage";
+import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
+import { AdminPropertiesPage } from "./pages/admin/AdminPropertiesPage";
+import { AdminReviewQueuePage } from "./pages/admin/AdminReviewQueuePage";
+import { AdminUsersRbacPage } from "./pages/admin/AdminUsersRbacPage";
+import { MessagesPage } from "./pages/messages/MessagesPage";
+import { HomePage } from "./pages/public/HomePage";
+import { ListingsPage } from "./pages/public/ListingsPage";
+import { LoginPage } from "./pages/public/LoginPage";
+import { PropertyDetailPage } from "./pages/public/PropertyDetailPage";
+import { RegisterPage } from "./pages/public/RegisterPage";
+import { StudioDealsPage } from "./pages/studio/StudioDealsPage";
+import { StudioOverviewPage } from "./pages/studio/StudioOverviewPage";
+import { StudioPropertiesPage } from "./pages/studio/StudioPropertiesPage";
+import { StudioPropertyEditorPage } from "./pages/studio/StudioPropertyEditorPage";
 
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route element={<RequireAuth />}>
-            <Route element={<Layout />}>
-              <Route index element={<Home />} />
-              <Route path="projects" element={<Projects />} />
-              <Route path="projects/:id" element={<ProjectDetail />} />
-              <Route path="tasks" element={<Tasks />} />
-              <Route path="community" element={<Community />} />
-              <Route path="chat" element={<Chat />} />
-              <Route path="regions" element={<Regions />} />
+          <Route element={<PublicLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="properties" element={<ListingsPage />} />
+            <Route path="properties/:slug" element={<PropertyDetailPage />} />
+            <Route path="login" element={<LoginPage />} />
+            <Route path="register" element={<RegisterPage />} />
+          </Route>
+
+          <Route element={<RequireAuth permission="dashboard.admin" />}>
+            <Route path="admin" element={<DashboardLayout />}>
+              <Route index element={<AdminOverviewPage />} />
+              <Route path="reviews" element={<AdminReviewQueuePage />} />
+              <Route path="ledger" element={<AdminBuyerLedgerPage />} />
+              <Route path="properties" element={<AdminPropertiesPage />} />
+              <Route path="users" element={<AdminUsersRbacPage />} />
             </Route>
           </Route>
+
+          <Route element={<RequireAuth permission="dashboard.uploader" />}>
+            <Route path="studio" element={<DashboardLayout />}>
+              <Route index element={<StudioOverviewPage />} />
+              <Route path="properties" element={<StudioPropertiesPage />} />
+              <Route path="properties/new" element={<StudioPropertyEditorPage />} />
+              <Route path="properties/:id/edit" element={<StudioPropertyEditorPage />} />
+              <Route path="deals" element={<StudioDealsPage />} />
+            </Route>
+          </Route>
+
+          <Route element={<RequireAuth permission="dashboard.customer" />}>
+            <Route path="account" element={<DashboardLayout />}>
+              <Route index element={<CustomerPortalPage />} />
+            </Route>
+          </Route>
+
+          <Route element={<RequireAuth permission="chat.access" />}>
+            <Route path="messages" element={<DashboardLayout />}>
+              <Route index element={<MessagesPage />} />
+            </Route>
+          </Route>
+
+          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

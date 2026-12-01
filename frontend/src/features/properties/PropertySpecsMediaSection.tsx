@@ -1,0 +1,103 @@
+import { useMemo } from "react";
+import {
+  Combobox,
+  GlassBentoCard,
+  MediaUploader,
+  MultiCombobox,
+  RoomStepper,
+  type ComboboxOption,
+} from "../../components/ui";
+import { useCatalog } from "../../hooks/useCatalog";
+import type { FurnishingType, PropertyPayload } from "../../types";
+
+interface PropertySpecsMediaSectionProps {
+  form: PropertyPayload;
+  onUpdate: (patch: Partial<PropertyPayload>) => void;
+}
+
+export function PropertySpecsMediaSection({ form, onUpdate }: PropertySpecsMediaSectionProps) {
+  const { catalog } = useCatalog();
+
+  const furnishingOptions = useMemo<ComboboxOption[]>(
+    () => catalog.furnishing_options.map((f) => ({ value: f.value, label: f.label })),
+    [catalog.furnishing_options],
+  );
+
+  const amenityOptions = useMemo<ComboboxOption[]>(
+    () => catalog.amenities.map((a) => ({ value: a, label: a })),
+    [catalog.amenities],
+  );
+
+  return (
+    <GlassBentoCard title="4. Room Configuration, Amenities & Photos">
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <RoomStepper
+            label="Bedrooms"
+            value={form.bedrooms}
+            onChange={(v) => onUpdate({ bedrooms: v })}
+          />
+          <RoomStepper
+            label="Bathrooms"
+            value={form.bathrooms}
+            onChange={(v) => onUpdate({ bathrooms: v })}
+          />
+          <RoomStepper
+            label="Toilets"
+            value={form.toilets}
+            onChange={(v) => onUpdate({ toilets: v })}
+          />
+          <RoomStepper
+            label="Parking"
+            value={form.parking_spaces}
+            onChange={(v) => onUpdate({ parking_spaces: v })}
+          />
+          <RoomStepper
+            label="Floors"
+            min={1}
+            value={form.floors}
+            onChange={(v) => onUpdate({ floors: v })}
+          />
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="block space-y-1.5">
+            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+              Total Floor / Land Area (m²)
+            </span>
+            <input
+              type="number"
+              min={0}
+              value={form.area_sqm}
+              onChange={(e) => onUpdate({ area_sqm: Number(e.target.value) || 0 })}
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 font-mono text-sm text-ink"
+            />
+          </label>
+          <Combobox
+            label="Furnishing Status"
+            options={furnishingOptions}
+            value={form.furnishing}
+            onChange={(v) => onUpdate({ furnishing: (v as FurnishingType) || "unfurnished" })}
+            clearable={false}
+          />
+        </div>
+
+        <MultiCombobox
+          label="Amenities & Estate Features"
+          options={amenityOptions}
+          values={form.amenities}
+          onChange={(amenities) => onUpdate({ amenities })}
+          placeholder="Select power, pool, security, BQ..."
+          searchPlaceholder="Search amenities..."
+        />
+
+        <div>
+          <span className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+            Architectural Photography
+          </span>
+          <MediaUploader images={form.images} onChange={(images) => onUpdate({ images })} />
+        </div>
+      </div>
+    </GlassBentoCard>
+  );
+}

@@ -4,7 +4,7 @@ WORKDIR /app
 
 COPY package*.json ./
 
-RUN npm install
+RUN npm install --no-audit --no-fund --fetch-retries=5 --maxsockets=4
 
 COPY . .
 

@@ -1,42 +1,66 @@
+from datetime import datetime, timedelta
 import secrets
-from typing import Dict, Optional
+from typing import Optional
 
-from passlib.context import CryptContext
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from sqlmodel import Session, select
+import ulid
 
-# Argon2id via passlib - the current recommended password hashing scheme
-# (winner of the Password Hashing Competition, resistant to GPU/ASIC
-# cracking). `deprecated="auto"` means if the scheme list below ever
-# changes, passlib will transparently re-hash on next successful login.
-pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
+from .models.user import UserSession
 
-# Bearer session tokens: token -> employee_id, held in-process.
-# secrets.token_urlsafe(32) is a cryptographically secure random token,
-# which is fine for the token itself - but this store resets on restart
-# and doesn't scale past one process. Back it with Redis/a DB table
-# (e.g. keyed on a hash of the token, with an expiry) for anything
-# longer-lived or multi-instance.
-_SESSIONS: Dict[str, str] = {}
+_hasher = PasswordHasher()
+SESSION_TTL_DAYS = 14
+
+
+def new_id() -> str:
+    return ulid.new().str
 
 
 def hash_password(raw_password: str) -> str:
-    return pwd_context.hash(raw_password)
+    return _hasher.hash(raw_password)
 
 
 def verify_password(raw_password: str, password_hash: str) -> bool:
-    return pwd_context.verify(raw_password, password_hash)
+    if not password_hash:
+        return False
+    try:
+        return _hasher.verify(password_hash, raw_password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
 
 
-def issue_token(employee_id: str) -> str:
+def issue_token(session: Session, user_id: str) -> str:
     token = secrets.token_urlsafe(32)
-    _SESSIONS[token] = employee_id
+    record = UserSession(
+        token=token,
+        user_id=user_id,
+        expires_at=datetime.utcnow() + timedelta(days=SESSION_TTL_DAYS),
+    )
+    session.add(record)
+    session.commit()
     return token
 
 
-def resolve_token(token: Optional[str]) -> Optional[str]:
+def resolve_token(session: Session, token: Optional[str]) -> Optional[str]:
     if not token:
         return None
-    return _SESSIONS.get(token)
+    record = session.exec(
+        select(UserSession).where(UserSession.token == token)
+    ).first()
+    if not record:
+        return None
+    if record.expires_at < datetime.utcnow():
+        session.delete(record)
+        session.commit()
+        return None
+    return record.user_id
 
 
-def revoke_token(token: str) -> None:
-    _SESSIONS.pop(token, None)
+def revoke_token(session: Session, token: str) -> None:
+    record = session.exec(
+        select(UserSession).where(UserSession.token == token)
+    ).first()
+    if record:
+        session.delete(record)
+        session.commit()

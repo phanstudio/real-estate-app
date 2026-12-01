@@ -1,5 +1,6 @@
+import json
 from collections import defaultdict
-from typing import Dict, List
+from typing import Any, Dict, List
 
 from fastapi import WebSocket
 
@@ -19,11 +20,12 @@ class ChatConnectionManager:
         if websocket in self._connections[channel_id]:
             self._connections[channel_id].remove(websocket)
 
-    async def broadcast(self, channel_id: str, payload: str) -> None:
+    async def broadcast(self, channel_id: str, payload: str | Dict[str, Any]) -> None:
+        text = payload if isinstance(payload, str) else json.dumps(payload)
         stale: List[WebSocket] = []
         for connection in self._connections[channel_id]:
             try:
-                await connection.send_text(payload)
+                await connection.send_text(text)
             except Exception:
                 stale.append(connection)
         for conn in stale:

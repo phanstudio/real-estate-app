@@ -1,0 +1,141 @@
+from datetime import datetime
+from typing import List, Literal, Optional
+
+from sqlmodel import SQLModel
+
+from .auth import UserSummary
+
+
+class PropertyCreate(SQLModel):
+    title: str
+    summary: str = ""
+    description: str = ""
+    listing_type: Literal["buy", "rent", "shortlet", "land", "off_plan", "commercial"] = "buy"
+    property_type: str = "duplex"
+    price_ngn: int
+    rent_period: Literal["one_time", "yearly", "monthly", "nightly"] = "one_time"
+    agency_fee_ngn: int = 0
+    legal_fee_ngn: int = 0
+    caution_fee_ngn: int = 0
+    service_charge_ngn: int = 0
+    state: str
+    city: str
+    area: str = ""
+    address: str = ""
+    bedrooms: int = 0
+    bathrooms: int = 0
+    toilets: int = 0
+    parking_spaces: int = 0
+    floors: int = 1
+    area_sqm: int = 0
+    furnishing: Literal["unfurnished", "semi_furnished", "furnished"] = "unfurnished"
+    amenities: List[str] = []
+    images: List[str] = []
+    title_document_type: str = "c_of_o"
+    title_document_url: Optional[str] = None
+    landlord_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    submit_for_review: bool = False
+
+
+class PropertyUpdate(SQLModel):
+    title: Optional[str] = None
+    summary: Optional[str] = None
+    description: Optional[str] = None
+    listing_type: Optional[Literal["buy", "rent", "shortlet", "land", "off_plan", "commercial"]] = None
+    property_type: Optional[str] = None
+    price_ngn: Optional[int] = None
+    rent_period: Optional[Literal["one_time", "yearly", "monthly", "nightly"]] = None
+    agency_fee_ngn: Optional[int] = None
+    legal_fee_ngn: Optional[int] = None
+    caution_fee_ngn: Optional[int] = None
+    service_charge_ngn: Optional[int] = None
+    state: Optional[str] = None
+    city: Optional[str] = None
+    area: Optional[str] = None
+    address: Optional[str] = None
+    bedrooms: Optional[int] = None
+    bathrooms: Optional[int] = None
+    toilets: Optional[int] = None
+    parking_spaces: Optional[int] = None
+    floors: Optional[int] = None
+    area_sqm: Optional[int] = None
+    furnishing: Optional[Literal["unfurnished", "semi_furnished", "furnished"]] = None
+    amenities: Optional[List[str]] = None
+    images: Optional[List[str]] = None
+    title_document_type: Optional[str] = None
+    title_document_url: Optional[str] = None
+    landlord_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    is_featured: Optional[bool] = None
+
+
+class PropertyReviewRequest(SQLModel):
+    decision: Literal["approve", "request_changes", "reject"]
+    notes: str = ""
+    title_verified: Optional[bool] = None
+
+
+class PropertyReviewLogRead(SQLModel):
+    id: str
+    property_id: str
+    actor_id: str
+    actor_name: str
+    actor_role: str
+    from_status: str
+    to_status: str
+    notes: str
+    created_at: datetime
+
+
+class PropertyRead(SQLModel):
+    id: str
+    slug: str
+    title: str
+    summary: str
+    description: str
+    listing_type: str
+    property_type: str
+    price_ngn: int
+    rent_period: str
+    agency_fee_ngn: int
+    legal_fee_ngn: int
+    caution_fee_ngn: int
+    service_charge_ngn: int
+    total_initial_ngn: int
+    state: str
+    city: str
+    area: str
+    address: str
+    bedrooms: int
+    bathrooms: int
+    toilets: int
+    parking_spaces: int
+    floors: int
+    area_sqm: int
+    furnishing: str
+    amenities: List[str]
+    images: List[str]
+    title_document_type: str
+    title_document_url: Optional[str] = None
+    title_verified: bool
+    created_by_id: str
+    landlord_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    status: str
+    review_notes: Optional[str] = None
+    reviewed_by_id: Optional[str] = None
+    reviewed_at: Optional[datetime] = None
+    submitted_at: Optional[datetime] = None
+    published_at: Optional[datetime] = None
+    is_featured: bool
+    views_count: int
+    created_at: datetime
+    updated_at: datetime
+    creator: Optional[UserSummary] = None
+    landlord: Optional[UserSummary] = None
+    agent: Optional[UserSummary] = None
+
+
+class PropertyDetailRead(PropertyRead):
+    review_logs: List[PropertyReviewLogRead] = []

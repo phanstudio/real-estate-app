@@ -1,0 +1,132 @@
+from datetime import datetime
+from typing import Literal, Optional
+
+from sqlmodel import SQLModel
+
+from .auth import UserSummary
+
+
+class PropertyTiny(SQLModel):
+    id: str
+    slug: str
+    title: str
+    listing_type: str
+    property_type: str
+    state: str
+    city: str
+    area: str
+    price_ngn: int
+    status: str
+    cover_image: Optional[str] = None
+
+
+class OfferCreate(SQLModel):
+    property_id: str
+    deal_type: Literal["purchase", "rental", "shortlet"] = "purchase"
+    offered_amount_ngn: int
+    message: str = ""
+
+
+class OfferStatusUpdate(SQLModel):
+    status: Literal["accepted", "declined", "cancelled", "payment_pending_verification"]
+    payment_reference_note: Optional[str] = None
+    proof_url: Optional[str] = None
+
+
+class OfferRead(SQLModel):
+    id: str
+    property_id: str
+    customer_id: str
+    deal_type: str
+    offered_amount_ngn: int
+    message: str
+    payment_reference_note: str
+    proof_url: Optional[str] = None
+    status: str
+    marked_paid_by_id: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+    property: Optional[PropertyTiny] = None
+    customer: Optional[UserSummary] = None
+    landlord: Optional[UserSummary] = None
+    agent: Optional[UserSummary] = None
+
+
+class TransactionConfirmOfferRequest(SQLModel):
+    payment_method: Literal["bank_transfer", "escrow", "cheque", "cash_receipt"] = "bank_transfer"
+    payment_reference: str = ""
+    agency_fee_ngn: Optional[int] = None
+    legal_fee_ngn: Optional[int] = None
+    caution_fee_ngn: Optional[int] = None
+    service_charge_ngn: Optional[int] = None
+    notes: str = ""
+
+
+class TransactionDirectCreate(SQLModel):
+    property_id: str
+    buyer_id: str
+    landlord_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    transaction_type: Literal["purchase", "rental", "shortlet"] = "purchase"
+    base_amount_ngn: int
+    agency_fee_ngn: int = 0
+    legal_fee_ngn: int = 0
+    caution_fee_ngn: int = 0
+    service_charge_ngn: int = 0
+    payment_method: Literal["bank_transfer", "escrow", "cheque", "cash_receipt"] = "bank_transfer"
+    payment_reference: str = ""
+    notes: str = ""
+
+
+class TransactionRead(SQLModel):
+    id: str
+    reference_code: str
+    property_id: str
+    offer_id: Optional[str] = None
+    buyer_id: str
+    landlord_id: Optional[str] = None
+    agent_id: Optional[str] = None
+    confirmed_by_admin_id: str
+    transaction_type: str
+    base_amount_ngn: int
+    agency_fee_ngn: int
+    legal_fee_ngn: int
+    caution_fee_ngn: int
+    service_charge_ngn: int
+    total_paid_ngn: int
+    payment_method: str
+    payment_reference: str
+    notes: str
+    closed_at: datetime
+    property: Optional[PropertyTiny] = None
+    buyer: Optional[UserSummary] = None
+    landlord: Optional[UserSummary] = None
+    agent: Optional[UserSummary] = None
+    confirmed_by_admin: Optional[UserSummary] = None
+
+
+class InspectionCreate(SQLModel):
+    property_id: str
+    scheduled_at: datetime
+    mode: Literal["in_person", "video_call"] = "in_person"
+    notes: str = ""
+
+
+class InspectionUpdate(SQLModel):
+    status: Literal["confirmed", "completed", "cancelled"]
+    notes: Optional[str] = None
+
+
+class InspectionRead(SQLModel):
+    id: str
+    property_id: str
+    customer_id: str
+    host_id: str
+    scheduled_at: datetime
+    mode: str
+    status: str
+    notes: str
+    created_at: datetime
+    property: Optional[PropertyTiny] = None
+    customer: Optional[UserSummary] = None
+    host: Optional[UserSummary] = None

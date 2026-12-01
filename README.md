@@ -1,116 +1,48 @@
-# Roster - Employee Management App
+# Urbanova Estates — Nigerian Real Estate Platform
 
-A personnel directory, region overview, internal community board, and team
-chat, built as a dark, glass-panelled control console rather than a stack of
-SaaS cards.
+A modern, architectural Nigerian real estate marketplace and multi-role management platform built with **React 19 + TypeScript + Tailwind CSS v4** and **FastAPI + SQLModel**.
 
-## Stack
+## Highlights
 
-- **Frontend:** React + TypeScript + Vite + Tailwind CSS, `react-router-dom`,
-  `lucide-react` icons, `date-fns`-free friendly date formatting.
-- **Backend:** FastAPI + SQLModel over SQLite, with a WebSocket endpoint for
-  live chat.
+- **Tailwind CSS v4** (`@tailwindcss/vite` + CSS-first `@theme` tokens in `frontend/src/index.css`):
+  - **Public Marketplace**: Editorial Light Monochrome design inspired by modern architectural studios (`#FFFFFF` / `#F6F6F3` / `#0A0A0A`).
+  - **Role Dashboards**: Arden-inspired frosted-glass bento widgets (`backdrop-blur-xl`) on neutral stone (`#EFEFE9`).
+- **Universal Searchable Comboboxes**: Every dropdown/popup selector across search bars, property editors, partner pickers, RBAC tables, and Buyer Ledger filters uses custom accessible `<Combobox />` / `<MultiCombobox />` components (zero native `<select>` tags).
+- **Backend-Driven RBAC (`admin`, `landlord`, `agent`, `customer`)**: Enforced on FastAPI via `require_permission(...)` and served dynamically to the frontend via `GET /api/auth/rbac`.
+- **Property Draft & Admin Review Pipeline**: Uploaders (`landlord` / `agent`) create `draft` listings, link each other, and submit for Admin review. Only `published` (and `reserved`) listings appear publicly, and editing a `published` property automatically moves it back to `pending_review` until Admin re-approves.
+- **Nigerian Domain Features**: `₦` (NGN) fee breakdowns (base + agency + legal + caution + service charge), State → City → Area locations, Title Document verification (`C of O`, `Governor's Consent`, `Deed of Assignment`), Inspection scheduling, and live WebSocket property inquiry chat.
+- **Admin Buyer & Tenant Ledger ("Who Bought What")**: Customers place offers; Agents/Landlords mark offline payments as `payment_pending_verification`; Admins finalize deals into the immutable Buyer Ledger or log direct offline sales/rentals.
 
-## Design system
-
-- **Feel:** rigid, low-motion, high-signal - a graphite console, not a
-  dashboard template.
-- **Type:** Space Grotesk for headings, Inter for body copy, JetBrains Mono
-  for data (timestamps, region codes, stack tags). No cursive/script fonts
-  anywhere.
-- **Color:** near-black graphite base (`#0A0C0F`) with hairline borders, a
-  single signal-amber accent (`#E3A23D`) for interactive/active states, and a
-  muted green/amber/gray status vocabulary for employee status.
-- **Icons:** `lucide-react` throughout - no emoji.
-- **Surfaces:** glassmorphism (`backdrop-blur` + translucent white + hairline
-  border) for panels; page headers are plain text + a rule, never a card.
-
-## Project layout
-
-```
-project/
-├── backend/
-│   ├── app/
-│   │   ├── main.py            FastAPI app, CORS, startup seeding
-│   │   ├── database.py        SQLite engine/session
-│   │   ├── models.py          SQLModel tables + request schemas
-│   │   ├── seed.py            Sample employees, regions, projects, chat
-│   │   ├── ws_manager.py      Per-channel WebSocket broadcast manager
-│   │   └── routers/
-│   │       ├── employees.py
-│   │       ├── regions.py
-│   │       ├── community.py
-│   │       └── chat.py        REST history + POST + WS live chat
-│   └── requirements.txt
-└── frontend/
-    └── src/
-        ├── pages/              Home (Personnel), Community, Chat, Regions
-        ├── components/         Sidebar, GlassPanel, StatusPill, Avatar, …
-        └── lib/
-            ├── api.ts          fetch client
-            ├── hooks.ts        data hooks with offline fallback to mock data
-            ├── permissions.ts  role → permission matrix (RBAC)
-            └── session.ts      placeholder for the signed-in user
-```
-
-## Running it
+## Running Locally
 
 ### Backend
-
 ```bash
 cd backend
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+.venv\Scripts\activate
 uvicorn app.main:app --reload --port 8000
 ```
 
-The API is now at `http://localhost:8000`. SQLite seeds itself on first run
-(`roster.db`), so there's nothing else to set up. Interactive docs are at
-`http://localhost:8000/docs`.
-
 ### Frontend
-
 ```bash
 cd frontend
 npm install
-cp .env.example .env    # points VITE_API_URL at the backend, edit if needed
 npm run dev
 ```
 
-Open `http://localhost:5173`. If the backend isn't running, every page falls
-back to realistic sample data automatically (you'll see "sample data" next to
-the page title instead of "live") - the UI is fully browsable either way.
+## Demo Accounts (`password: urbanova2026`)
 
-## Features implemented
+| Role | Email | Default Route |
+| :--- | :--- | :--- |
+| **Admin** | `admin@urbanova.ng` | `/admin` |
+| **Landlord** | `landlord@urbanova.ng` | `/studio` |
+| **Agent** | `agent@urbanova.ng` | `/studio` |
+| **Customer** | `customer@urbanova.ng` | `/account` |
 
-- **Personnel (home)** - searchable, filterable roster: name, role, current
-  assignment, deployment region, stack tags, live status, friendly join date
-  and computed tenure, plus a headcount/deployment/region stats strip.
-- **Community** - project cards with cover image, tags, contributors, and an
-  external link; role-gated "New project" form that posts to the backend.
-- **Chat** - channel list (general + one per region), live via WebSocket with
-  automatic reconnect-per-channel, friendly timestamps, falls back to local
-  echo if the socket can't connect.
-- **Regions** - one tile per region with country, region code, live local
-  time (computed from IANA timezone, ticks every 30s), headcount, and the
-  team roster as avatars.
-- **Role-based permissions** (`lib/permissions.ts`) - a `Role → Permission[]`
-  matrix (`super_admin`, `admin`, `manager`, `employee`) with
-  `hasPermission` / `hasAnyPermission` / `hasAllPermissions` helpers and
-  per-role default landing routes, ready to wire into real auth. Currently
-  gates the community "New project" action as a working example.
-- **Offline-friendly data layer** - every page fetches from the API and
-  transparently falls back to bundled sample data if the backend is
-  unreachable, so the frontend is always demoable standalone.
 
-## Suggested next steps
 
-- Wire `lib/session.ts` up to real auth (JWT/session cookie) and use
-  `permissions.ts` to gate personnel/region create-edit-delete actions in the
-  UI and to enforce the same checks server-side in FastAPI dependencies.
-- Add an employee detail page (assignment history, past deployments,
-  documents) and an "Add employee" flow for `personnel.create`.
-- Add presence (who's online) to chat using the existing WebSocket manager.
-- Pagination or virtualization on the personnel table once headcount grows
-  well beyond the seed data.
+####
+we need passlib with argon2 not just argon2
+we need to move the routes to it's own file
+why s auth route not in route folder in the b.e
+<!-- should regular users see admins?? -->
+some endpoints are connected to the frontend.

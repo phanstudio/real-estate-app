@@ -1,20 +1,33 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlmodel import Session
 
-from .database import create_db_and_tables, engine
-from .routers import chat, employees, posts, projects, regions, tasks
 from . import auth
-from .seed import seed_data
 from .config import get_settings
+from .database import create_db_and_tables, engine
+from .routers import (
+    analytics,
+    inquiries,
+    inspections,
+    locations,
+    offers,
+    properties,
+    transactions,
+    uploads,
+    users,
+)
+from .seed import seed_data
 
 settings = get_settings()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    Path(settings.uploads_dir).mkdir(parents=True, exist_ok=True)
     create_db_and_tables()
     with Session(engine) as session:
         seed_data(session)
@@ -22,31 +35,35 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Roster API",
-    description="Employee management, community projects, and team chat.",
-    version="1.0.0",
+    title=settings.app_name,
+    description="Nigerian Real Estate Marketplace, Property Review Pipeline & Admin Buyer Ledger.",
+    version=settings.app_version,
     lifespan=lifespan,
 )
 
-# Dev-friendly CORS. Tighten allow_origins to your deployed frontend URL(s)
-# before shipping this to production.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],#"https://roster-employee-app-nu.vercel.app/", "http://localhost:5173/"],
-    allow_credentials=False,
+    allow_origins=settings.cors_origins,
+    allow_credentials=settings.cors_allow_credentials,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
+Path(settings.uploads_dir).mkdir(parents=True, exist_ok=True)
+app.mount("/uploads", StaticFiles(directory=settings.uploads_dir), name="uploads")
+
 app.include_router(auth.router)
-app.include_router(employees.router)
-app.include_router(regions.router)
-app.include_router(projects.router)
-app.include_router(tasks.router)
-app.include_router(posts.router)
-app.include_router(chat.router)
+app.include_router(locations.router)
+app.include_router(properties.router)
+app.include_router(offers.router)
+app.include_router(transactions.router)
+app.include_router(inspections.router)
+app.include_router(inquiries.router)
+app.include_router(users.router)
+app.include_router(analytics.router)
+app.include_router(uploads.router)
 
 
 @app.get("/api/health", tags=["health"])
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "app": settings.app_name, "version": settings.app_version}

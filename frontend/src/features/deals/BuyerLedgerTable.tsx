@@ -1,0 +1,90 @@
+import { Eye, ReceiptText } from "lucide-react";
+import { EmptyState, GlassBentoCard } from "../../components/ui";
+import { formatDate, formatNaira } from "../../lib/format";
+import type { Transaction } from "../../types";
+
+interface BuyerLedgerTableProps {
+  transactions: Transaction[];
+  onSelect: (txn: Transaction) => void;
+}
+
+export function BuyerLedgerTable({ transactions, onSelect }: BuyerLedgerTableProps) {
+  if (transactions.length === 0) {
+    return (
+      <EmptyState
+        icon={<ReceiptText size={20} />}
+        title="No matching transactions"
+        description="No closed purchases or rentals match your current Buyer Ledger filters."
+      />
+    );
+  }
+
+  return (
+    <GlassBentoCard className="overflow-hidden p-0">
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[920px] border-collapse text-left text-sm">
+          <thead>
+            <tr className="border-b border-line bg-stone/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              <th className="px-5 py-3.5">Ref Code</th>
+              <th className="px-5 py-3.5">Buyer / Tenant</th>
+              <th className="px-5 py-3.5">Property Acquired</th>
+              <th className="px-5 py-3.5">Type</th>
+              <th className="px-5 py-3.5">Agent / Landlord</th>
+              <th className="px-5 py-3.5 text-right">Total Paid (₦)</th>
+              <th className="px-5 py-3.5">Closed</th>
+              <th className="px-5 py-3.5 text-right">Receipt</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {transactions.map((txn) => (
+              <tr
+                key={txn.id}
+                onClick={() => onSelect(txn)}
+                className="cursor-pointer transition-colors hover:bg-white/70"
+              >
+                <td className="px-5 py-4 font-mono text-xs font-semibold text-ink">
+                  {txn.reference_code}
+                </td>
+                <td className="px-5 py-4">
+                  <p className="font-medium text-ink">{txn.buyer?.name ?? txn.buyer_id}</p>
+                  <p className="text-xs text-ink-faint">{txn.buyer?.email}</p>
+                </td>
+                <td className="px-5 py-4">
+                  <p className="font-medium text-ink">{txn.property?.title ?? txn.property_id}</p>
+                  <p className="text-xs text-ink-muted">
+                    {txn.property?.area || txn.property?.city}, {txn.property?.state}
+                  </p>
+                </td>
+                <td className="px-5 py-4">
+                  <span className="rounded-full border border-line bg-stone px-2.5 py-0.5 text-[11px] font-medium capitalize text-ink">
+                    {txn.transaction_type}
+                  </span>
+                </td>
+                <td className="px-5 py-4 text-xs text-ink-muted">
+                  <p>{txn.agent?.name ?? "Direct Landlord"}</p>
+                  {txn.landlord && <p className="text-ink-faint">Owner: {txn.landlord.name}</p>}
+                </td>
+                <td className="px-5 py-4 text-right font-mono font-semibold text-ink">
+                  {formatNaira(txn.total_paid_ngn)}
+                </td>
+                <td className="px-5 py-4 text-xs text-ink-muted">{formatDate(txn.closed_at)}</td>
+                <td className="px-5 py-4 text-right">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onSelect(txn);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3 py-1 text-xs font-medium text-ink hover:bg-stone"
+                  >
+                    <Eye size={12} /> Inspect
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </GlassBentoCard>
+  );
+}

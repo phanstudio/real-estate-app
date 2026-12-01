@@ -1,125 +1,103 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { api, ApiError, getToken, setToken } from "./api";
-import { mockEmployees } from "./mockData";
-import { DEMO_PASSWORD } from "./constants";
-import type { Employee } from "../types";
-
-const USER_KEY = "roster.user";
-const OFFLINE_PREFIX = "offline-";
+import { ApiError, authApi, getToken, setToken } from "./api";
+import { FALLBACK_RBAC, getHomeRouteForRole, hasUserPermission } from "./permissions";
+import type { RbacConfig, RegisterPayload, UserPublic } from "../types";
 
 interface AuthContextValue {
-  user: Employee | null;
+  user: UserPublic | null;
+  rbac: RbacConfig;
   loading: boolean;
-  offline: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  hasPermission: (permission: string) => boolean;
+  homeRoute: string;
+  login: (email: string, password: string) => Promise<UserPublic>;
+  register: (payload: RegisterPayload) => Promise<UserPublic>;
   logout: () => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-function readStoredUser(): Employee | null {
-  const raw = localStorage.getItem(USER_KEY);
-  if (!raw) return null;
-  try {
-    return JSON.parse(raw) as Employee;
-  } catch {
-    return null;
-  }
-}
-
-function storeUser(user: Employee | null) {
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_KEY);
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Employee | null>(null);
+  const [user, setUser] = useState<UserPublic | null>(null);
+  const [rbac, setRbac] = useState<RbacConfig>(FALLBACK_RBAC);
   const [loading, setLoading] = useState(true);
-  const [offline, setOffline] = useState(false);
 
-  useEffect(() => {
+  const refreshUser = useCallback(async () => {
     const token = getToken();
-    const stored = readStoredUser();
-
     if (!token) {
-      setLoading(false);
+      setUser(null);
       return;
     }
-
-    if (token.startsWith(OFFLINE_PREFIX)) {
-      if (stored) {
-        setUser(stored);
-        setOffline(true);
-      } else {
+    try {
+      const me = await authApi.me();
+      setUser(me);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
         setToken(null);
+        setUser(null);
       }
-      setLoading(false);
-      return;
     }
-
-    api
-      .me()
-      .then((u) => {
-        setUser(u);
-        storeUser(u);
-        setOffline(false);
-      })
-      .catch((err) => {
-        if (err instanceof ApiError) {
-          // token rejected by the server - session really is invalid
-          setToken(null);
-          storeUser(null);
-        } else if (stored) {
-          // backend unreachable - keep the person signed in with cached data
-          setUser(stored);
-          setOffline(true);
-        }
-      })
-      .finally(() => setLoading(false));
   }, []);
 
-  async function login(email: string, password: string) {
-    try {
-      const { token, user: loggedInUser } = await api.login(email, password);
-      setToken(token);
-      storeUser(loggedInUser);
-      setUser(loggedInUser);
-      setOffline(false);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        // backend reachable, credentials were rejected - surface the real reason
-        throw new Error(err.message || "Incorrect email or password");
-      }
-      // backend unreachable - fall back to the bundled demo roster so the
-      // app is still browsable offline, using the same demo password.
-      const match = mockEmployees.find(
-        (e) => e.email.toLowerCase() === email.toLowerCase(),
-      );
-      if (!match || password !== DEMO_PASSWORD) {
-        throw new Error("Incorrect email or password");
-      }
-      setToken(`${OFFLINE_PREFIX}${match.id}`);
-      storeUser(match);
-      setUser(match);
-      setOffline(true);
-    }
-  }
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      authApi.getRbac().then((cfg) => {
+        if (active) setRbac(cfg);
+      }),
+      refreshUser(),
+    ]).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [refreshUser]);
 
-  function logout() {
-    if (!getToken()?.startsWith(OFFLINE_PREFIX)) {
-      api.logout().catch(() => {
-        /* best-effort - token is discarded client-side regardless */
-      });
+  const login = useCallback(async (email: string, password: string) => {
+    const { token, user: loggedIn } = await authApi.login(email, password);
+    setToken(token);
+    setUser(loggedIn);
+    return loggedIn;
+  }, []);
+
+  const register = useCallback(async (payload: RegisterPayload) => {
+    const { token, user: created } = await authApi.register(payload);
+    setToken(token);
+    setUser(created);
+    return created;
+  }, []);
+
+  const logout = useCallback(() => {
+    if (getToken()) {
+      authApi.logout().catch(() => {});
     }
     setToken(null);
-    storeUser(null);
     setUser(null);
-    setOffline(false);
-  }
+  }, []);
+
+  const hasPermission = useCallback(
+    (permission: string) => hasUserPermission(user, rbac, permission),
+    [user, rbac],
+  );
+
+  const homeRoute = user ? user.home_route || getHomeRouteForRole(user.role, rbac) : "/";
 
   return (
-    <AuthContext.Provider value={{ user, loading, offline, login, logout }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        rbac,
+        loading,
+        hasPermission,
+        homeRoute,
+        login,
+        register,
+        logout,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

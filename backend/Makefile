@@ -1,7 +1,7 @@
 .PHONY: up migrate revision test seed
 
 up:
-	uv run uvicorn app.main:app --reload --port 8000 
+	uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
 
 migrate:
 	uv run alembic upgrade head
@@ -13,4 +13,4 @@ test:
 	uv run pytest
 
 seed:
-	uv run python -m app.scripts.seed
+	uv run python -m app.seed
