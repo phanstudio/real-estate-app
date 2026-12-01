@@ -1,29 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Building2, LayoutGrid, Map as MapIcon, RefreshCw, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { Building2, RefreshCw, WifiOff } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui";
 import {
   ClosestOptionsPanel,
-  ListingsFilterPanel,
+  FiltersModal,
+  ListingsTopBar,
   PropertyCard,
   PropertyMapView,
 } from "../../features/marketplace";
 import { propertiesApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { cachePropertiesSnapshot, readListingsCache } from "../../lib/listings-cache";
-import { cn } from "../../lib/format";
 import { consumePendingAction, setPendingAction } from "../../lib/pending-action";
+import { recordSearchClue } from "../../lib/search-clues";
 import type { Property, PropertyFilters, PropertySearchResponse } from "../../types";
 
 export function ListingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const filterPanelRef = useRef<HTMLDivElement | null>(null);
 
   const [response, setResponse] = useState<PropertySearchResponse | null>(null);
   const [items, setItems] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [viewNotice, setViewNotice] = useState("");
   const [offlineBanner, setOfflineBanner] = useState(false);
@@ -54,6 +55,13 @@ export function ListingsPage() {
       setOfflineBanner(false);
       if (res.items.length > 0) {
         cachePropertiesSnapshot(queryKey, res.items);
+      }
+      if (filters.area || filters.state) {
+        recordSearchClue({
+          area: filters.area,
+          state: filters.state,
+          listing_type: filters.listing_type,
+        });
       }
     } catch {
       const cached = readListingsCache<Property[]>(queryKey);
@@ -146,14 +154,10 @@ export function ListingsPage() {
     updateFilters(next);
   }
 
-  function handleRestoreOriginalSearch() {
-    filterPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       {offlineBanner && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <span className="flex items-center gap-2 font-medium">
             <WifiOff size={14} /> Offline or slow connection — showing cached listings. Your filters are preserved.
           </span>
@@ -168,7 +172,7 @@ export function ListingsPage() {
       )}
 
       {viewNotice && (
-        <div className="mb-6 flex items-center justify-between gap-2 rounded-2xl border border-line bg-stone px-4 py-2.5 text-xs text-ink">
+        <div className="mb-5 flex items-center justify-between gap-2 rounded-2xl border border-line bg-stone px-4 py-2.5 text-xs text-ink">
           <span>{viewNotice}</span>
           <button
             type="button"
@@ -180,87 +184,74 @@ export function ListingsPage() {
         </div>
       )}
 
-      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <h1 className="font-display text-3xl font-semibold text-ink">Verified Properties</h1>
-          <p className="mt-1 text-sm text-ink-muted">
-            Showing {items.length} published listings across Nigeria.
-          </p>
-        </div>
+      <ListingsTopBar
+        filters={filters}
+        onChange={updateFilters}
+        onReset={() => setSearchParams({})}
+        onOpenFilters={() => setFiltersOpen(true)}
+        viewMode={viewMode}
+        onChangeViewMode={(mode) => {
+          setViewNotice("");
+          setViewMode(mode);
+        }}
+        priceSwapped={response?.price_swapped ?? false}
+        areaNotFound={response?.area_not_found ?? false}
+        areaSuggestions={response?.area_suggestions ?? []}
+      />
 
-        <div className="inline-flex self-start rounded-full border border-line bg-white p-1 shadow-xs">
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
-              viewMode === "list" ? "bg-ink text-white" : "text-ink-muted hover:text-ink",
-            )}
-          >
-            <LayoutGrid size={13} /> List
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setViewNotice("");
-              setViewMode("map");
-            }}
-            className={cn(
-              "inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors",
-              viewMode === "map" ? "bg-ink text-white" : "text-ink-muted hover:text-ink",
-            )}
-          >
-            <MapIcon size={13} /> Map
-          </button>
-        </div>
+      <div className="mt-5 mb-5 flex items-center justify-between">
+        <p className="text-xs font-medium text-ink-muted">
+          {loading
+            ? "Searching available properties..."
+            : `${items.length} ${items.length === 1 ? "property" : "properties"} available`}
+          {filters.area ? ` in ${filters.area}` : filters.state ? ` in ${filters.state}` : ""}
+        </p>
       </div>
 
-      <div className="grid gap-8 lg:grid-cols-12">
-        <div ref={filterPanelRef} className="lg:col-span-4 xl:col-span-3">
-          <ListingsFilterPanel
-            filters={filters}
-            onChange={updateFilters}
-            onReset={() => setSearchParams({})}
-            priceSwapped={response?.price_swapped ?? false}
-            areaNotFound={response?.area_not_found ?? false}
-            areaSuggestions={response?.area_suggestions ?? []}
-          />
+      {loading ? (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="h-80 animate-pulse rounded-3xl bg-stone" />
+          ))}
         </div>
-
-        <div className="lg:col-span-8 xl:col-span-9">
-          {loading ? (
-            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              {[1, 2, 3].map((n) => (
-                <div key={n} className="h-80 animate-pulse rounded-3xl bg-stone" />
-              ))}
-            </div>
-          ) : items.length === 0 ? (
-            response?.closest_options ? (
-              <ClosestOptionsPanel
-                filters={filters}
-                bundle={response.closest_options}
-                onSetAlert={handleSetAlert}
-                onApplyFilterRelax={handleApplyRelaxedFilter}
-                onRestoreOriginalSearch={handleRestoreOriginalSearch}
+      ) : items.length === 0 ? (
+        response?.closest_options ? (
+          <ClosestOptionsPanel
+            filters={filters}
+            bundle={response.closest_options}
+            onSetAlert={handleSetAlert}
+            onApplyFilterRelax={handleApplyRelaxedFilter}
+            onRestoreOriginalSearch={() => setFiltersOpen(true)}
+            onToggleSave={handleToggleSave}
+          />
+        ) : (
+          <EmptyState
+            icon={<Building2 size={22} />}
+            title="No matching properties"
+            description="Try clearing a district or bedroom filter to explore more listings."
+            action={
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="rounded-full bg-ink px-5 py-2 text-xs font-medium text-white"
+              >
+                Clear All Filters
+              </button>
+            }
+          />
+        )
+      ) : viewMode === "map" ? (
+        <div className="grid gap-6 lg:grid-cols-12">
+          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
+            {items.map((prop) => (
+              <PropertyCard
+                key={prop.id}
+                property={prop}
                 onToggleSave={handleToggleSave}
               />
-            ) : (
-              <EmptyState
-                icon={<Building2 size={22} />}
-                title="No matching published properties"
-                description="Try clearing a district or bedroom filter to explore more verified listings."
-                action={
-                  <button
-                    type="button"
-                    onClick={() => setSearchParams({})}
-                    className="rounded-full bg-ink px-5 py-2 text-xs font-medium text-white"
-                  >
-                    Clear All Filters
-                  </button>
-                }
-              />
-            )
-          ) : viewMode === "map" ? (
+            ))}
+          </div>
+          <div className="self-start lg:sticky lg:top-24 lg:col-span-5">
             <PropertyMapView
               properties={items}
               onFallbackToList={(reason) => {
@@ -268,19 +259,27 @@ export function ListingsPage() {
                 setViewMode("list");
               }}
             />
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-              {items.map((prop) => (
-                <PropertyCard
-                  key={prop.id}
-                  property={prop}
-                  onToggleSave={handleToggleSave}
-                />
-              ))}
-            </div>
-          )}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          {items.map((prop) => (
+            <PropertyCard
+              key={prop.id}
+              property={prop}
+              onToggleSave={handleToggleSave}
+            />
+          ))}
+        </div>
+      )}
+
+      <FiltersModal
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        filters={filters}
+        onApply={updateFilters}
+        onResetAll={() => setSearchParams({})}
+      />
     </div>
   );
 }

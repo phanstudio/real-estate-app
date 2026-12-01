@@ -1,50 +1,77 @@
 import { Link } from "react-router-dom";
+import { recordSearchClue } from "../../lib/search-clues";
+import type { ActiveMarket } from "../../types";
 
-const CITIES = [
-  {
-    state: "Lagos",
+const MARKET_MEDIA: Record<string, { title: string; fallbackSub: string; image: string }> = {
+  Lagos: {
     title: "Lagos Island & Lekki",
-    subtitle: "Ikoyi, Banana Island, VI, Lekki Phase 1",
+    fallbackSub: "Ikoyi, Banana Island, VI, Lekki Phase 1",
     image:
       "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
-    span: "md:col-span-2 md:row-span-2 min-h-[280px]",
   },
-  {
-    state: "Abuja (FCT)",
+  "Abuja (FCT)": {
     title: "Abuja FCT",
-    subtitle: "Maitama, Guzape, Wuse II",
+    fallbackSub: "Maitama, Guzape, Wuse II",
     image:
       "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=900&q=80",
-    span: "min-h-[160px]",
   },
-  {
-    state: "Rivers",
+  Rivers: {
     title: "Port Harcourt",
-    subtitle: "Old GRA & New GRA",
+    fallbackSub: "Old GRA & New GRA",
     image:
       "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=900&q=80",
-    span: "min-h-[160px]",
   },
-  {
-    state: "Oyo",
+  Oyo: {
     title: "Ibadan",
-    subtitle: "Jericho GRA & Bodija",
+    fallbackSub: "Jericho GRA & Bodija",
     image:
       "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=900&q=80",
-    span: "md:col-span-2 min-h-[160px]",
   },
-];
+};
 
-export function CityBentoGrid() {
+interface CityBentoGridProps {
+  activeMarkets?: ActiveMarket[];
+}
+
+export function CityBentoGrid({ activeMarkets }: CityBentoGridProps) {
+  const marketsToRender =
+    activeMarkets && activeMarkets.length > 0
+      ? activeMarkets.map((m) => {
+          const media = MARKET_MEDIA[m.state] ?? {
+            title: m.state,
+            fallbackSub: m.areas.join(", "),
+            image:
+              "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=900&q=80",
+          };
+          return {
+            state: m.state,
+            title: media.title,
+            subtitle: m.areas.length > 0 ? m.areas.join(", ") : media.fallbackSub,
+            count: m.listing_count,
+            image: media.image,
+          };
+        })
+      : Object.entries(MARKET_MEDIA)
+          .slice(0, 2)
+          .map(([state, media]) => ({
+            state,
+            title: media.title,
+            subtitle: media.fallbackSub,
+            count: undefined as number | undefined,
+            image: media.image,
+          }));
+
+  if (marketsToRender.length === 0) return null;
+
   return (
-    <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+    <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
       <div className="mb-8 flex items-end justify-between gap-4">
         <div>
           <h2 className="font-display text-3xl font-semibold tracking-tight text-ink">
-            Browse by Nigerian Cities
+            Active Nigerian Markets
           </h2>
           <p className="mt-1 text-sm text-ink-muted">
-            Curated districts with verified Certificates of Occupancy and Governor&apos;s Consent.
+            Jump straight into districts with live available listings.
           </p>
         </div>
         <Link
@@ -55,19 +82,25 @@ export function CityBentoGrid() {
         </Link>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-4 md:grid-rows-2">
-        {CITIES.map((city) => (
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {marketsToRender.map((city) => (
           <Link
             key={city.state}
             to={`/properties?state=${encodeURIComponent(city.state)}`}
-            className={`group relative overflow-hidden rounded-3xl border border-line ${city.span}`}
+            onClick={() => recordSearchClue({ state: city.state })}
+            className="group relative min-h-[220px] overflow-hidden rounded-3xl border border-line"
           >
             <img
               src={city.image}
               alt={city.title}
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent" />
+            {city.count !== undefined && (
+              <span className="absolute top-4 left-4 rounded-full bg-white/95 px-3 py-1 text-[11px] font-semibold text-ink shadow-xs">
+                {city.count} {city.count === 1 ? "listing" : "listings"}
+              </span>
+            )}
             <div className="absolute inset-x-0 bottom-0 p-5 text-white">
               <h3 className="text-lg font-semibold">{city.title}</h3>
               <p className="text-xs text-white/80">{city.subtitle}</p>

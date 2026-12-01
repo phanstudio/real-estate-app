@@ -313,6 +313,79 @@ class CustomerFlowsTests(unittest.TestCase):
         self.assertEqual(resolved.status_code, 200)
         self.assertEqual(resolved.json()["status"], "kept")
 
+    def test_live_catalog_and_location_inference_recommendations(self) -> None:
+        # 1. Live catalog returns active_markets with real counts & searchable_locations
+        cat = self.client.get("/api/catalog/locations")
+        self.assertEqual(cat.status_code, 200)
+        cdata = cat.json()
+        self.assertIn("active_markets", cdata)
+        self.assertIn("searchable_locations", cdata)
+        active_states = {m["state"] for m in cdata["active_markets"]}
+        self.assertEqual(active_states, {"Lagos", "Abuja (FCT)"})
+
+        # 2. Guest fallback infers top popular market (Lagos)
+        guest = self.client.get("/api/properties/recommendations")
+        self.assertEqual(guest.status_code, 200, guest.text)
+        gdata = guest.json()
+        self.assertEqual(gdata["inferred_location"]["source"], "popular_market")
+        self.assertEqual(gdata["inferred_location"]["state"], "Lagos")
+        self.assertGreaterEqual(len(gdata["recommended"]), 4)
+
+        # 3. Client recent search clue infers Maitama -> prioritizes Abuja listings
+        clue = self.client.get(
+            "/api/properties/recommendations", params={"recent_area": "Maitama"}
+        )
+        self.assertEqual(clue.status_code, 200)
+        cldata = clue.json()
+        self.assertEqual(cldata["inferred_location"]["source"], "recent_search")
+        self.assertEqual(cldata["inferred_location"]["area"], "Maitama")
+        self.assertEqual(cldata["recommended"][0]["area"], "Maitama")
+
+        # 4. Signed-in user with seeded offer infers past_activity (damilola -> Victoria Island)
+        dam_h = self._headers("damilola.ogunleye@urbanova.ng")
+        act_rec = self.client.get("/api/properties/recommendations", headers=dam_h)
+        self.assertEqual(act_rec.status_code, 200)
+        adata = act_rec.json()
+        self.assertEqual(adata["inferred_location"]["source"], "past_activity")
+        self.assertEqual(adata["inferred_location"]["area"], "Victoria Island")
+
+        # 4b. Fresh user with profile bio clue infers profile location ("Lekki Phase 1")
+        reg = self.client.post(
+            "/api/auth/register",
+            json={
+                "name": "Bio Clue User",
+                "email": "bioclue@urbanova.ng",
+                "password": "password123",
+                "role": "customer",
+            },
+        )
+        self.assertEqual(reg.status_code, 201, reg.text)
+        from app.models.user import User
+
+        with Session(self.engine) as s:
+            u = s.get(User, reg.json()["user"]["id"])
+            u.bio = "Relocating to Lekki Phase 1 next quarter"
+            s.add(u)
+            s.commit()
+
+        bio_h = {"Authorization": f"Bearer {reg.json()['token']}"}
+        prof_rec = self.client.get("/api/properties/recommendations", headers=bio_h)
+        self.assertEqual(prof_rec.status_code, 200)
+        pdata = prof_rec.json()
+        self.assertEqual(pdata["inferred_location"]["source"], "profile")
+        self.assertEqual(pdata["inferred_location"]["area"], "Lekki Phase 1")
+        self.assertEqual(pdata["recommended"][0]["area"], "Lekki Phase 1")
+
+        # 5. Signed-in search history overrides profile/activity on subsequent recommendations
+        cust_h = self._headers("customer@urbanova.ng")
+        self.client.get("/api/properties/search", params={"area": "Guzape"}, headers=cust_h)
+        hist_rec = self.client.get("/api/properties/recommendations", headers=cust_h)
+        self.assertEqual(hist_rec.status_code, 200)
+        hdata = hist_rec.json()
+        self.assertEqual(hdata["inferred_location"]["source"], "recent_search")
+        self.assertEqual(hdata["inferred_location"]["area"], "Guzape")
+        self.assertEqual(hdata["recommended"][0]["area"], "Guzape")
+
 
 if __name__ == "__main__":
     unittest.main()

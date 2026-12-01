@@ -355,6 +355,124 @@ def get_nearby_areas(area: str, limit: int = 5) -> List[Dict[str, Any]]:
     return result
 
 
+def infer_location_from_text(text: Optional[str]) -> Optional[Dict[str, Optional[str]]]:
+    """Extracts a known Nigerian area or state from free-text profile/bio clues."""
+    if not text or not text.strip():
+        return None
+    lower = text.lower()
+    # Match longest area names first (e.g. "Lekki Phase 1" before "Lekki" or "Ikate")
+    records = sorted(_all_area_records(), key=lambda r: len(r["area"]), reverse=True)
+    for rec in records:
+        if rec["area"].lower() in lower:
+            return {"area": rec["area"], "state": rec["state"]}
+
+    state_aliases = {
+        "lagos": "Lagos",
+        "abuja": "Abuja (FCT)",
+        "fct": "Abuja (FCT)",
+        "port harcourt": "Rivers",
+        "rivers": "Rivers",
+        "ibadan": "Oyo",
+        "oyo": "Oyo",
+        "ogun": "Ogun",
+        "enugu": "Enugu",
+        "kano": "Kano",
+    }
+    for alias, canon_state in state_aliases.items():
+        if alias in lower:
+            return {"area": None, "state": canon_state}
+    return None
+
+
+def build_live_catalog_payload(published_props: List[Any]) -> Dict[str, Any]:
+    """Builds location catalog enriched with live published/reserved listing counts."""
+    state_counts: Dict[str, int] = {}
+    area_counts: Dict[Tuple[str, str], int] = {}
+    state_areas_seen: Dict[str, List[str]] = {}
+    known_areas_set = {(r["state"], r["area"]) for r in _all_area_records()}
+    extra_areas: Dict[Tuple[str, str], str] = {}
+
+    for prop in published_props:
+        st = getattr(prop, "state", "") or ""
+        ct = getattr(prop, "city", "") or ""
+        ar = getattr(prop, "area", "") or ""
+        if st:
+            state_counts[st] = state_counts.get(st, 0) + 1
+        if st and ar:
+            key = (st, ar)
+            area_counts[key] = area_counts.get(key, 0) + 1
+            areas_list = state_areas_seen.setdefault(st, [])
+            if ar not in areas_list:
+                areas_list.append(ar)
+            if key not in known_areas_set:
+                extra_areas[key] = ct
+
+    active_markets = [
+        {
+            "state": st,
+            "listing_count": cnt,
+            "areas": state_areas_seen.get(st, [])[:4],
+        }
+        for st, cnt in sorted(state_counts.items(), key=lambda kv: (-kv[1], kv[0]))
+        if cnt > 0
+    ]
+
+    popular_set = {p["area"] for p in POPULAR_AREAS}
+    searchable: List[Dict[str, Any]] = []
+
+    for state_entry in NIGERIA_LOCATIONS:
+        st = state_entry["state"]
+        searchable.append(
+            {
+                "type": "state",
+                "label": st,
+                "area": None,
+                "city": None,
+                "state": st,
+                "count": state_counts.get(st, 0),
+            }
+        )
+
+    for rec in _all_area_records():
+        cnt = area_counts.get((rec["state"], rec["area"]), 0)
+        searchable.append(
+            {
+                "type": "area",
+                "label": f"{rec['area']}, {rec['state']}",
+                "area": rec["area"],
+                "city": rec["city"],
+                "state": rec["state"],
+                "count": cnt,
+            }
+        )
+
+    for (st, ar), ct in extra_areas.items():
+        searchable.append(
+            {
+                "type": "area",
+                "label": f"{ar}, {st}",
+                "area": ar,
+                "city": ct,
+                "state": st,
+                "count": area_counts.get((st, ar), 0),
+            }
+        )
+
+    searchable.sort(
+        key=lambda item: (
+            -int(item["count"]),
+            0 if item.get("area") in popular_set else 1,
+            0 if item["type"] == "state" else 1,
+            str(item["label"]),
+        )
+    )
+
+    payload = get_catalog_payload()
+    payload["active_markets"] = active_markets
+    payload["searchable_locations"] = searchable
+    return payload
+
+
 def get_catalog_payload() -> Dict[str, Any]:
     return {
         "locations": NIGERIA_LOCATIONS,

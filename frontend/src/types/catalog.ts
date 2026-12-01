@@ -20,10 +20,27 @@ export interface PopularAreaItem {
   state: string;
 }
 
+export interface SearchableLocation {
+  type: "area" | "city" | "state";
+  label: string;
+  area?: string | null;
+  city?: string | null;
+  state: string;
+  count: number;
+}
+
+export interface ActiveMarket {
+  state: string;
+  listing_count: number;
+  areas: string[];
+}
+
 export interface CatalogPayload {
   locations: StateCatalogItem[];
   popular_areas?: PopularAreaItem[];
   area_coordinates?: Record<string, { latitude: number; longitude: number }>;
+  active_markets?: ActiveMarket[];
+  searchable_locations?: SearchableLocation[];
   listing_types: CatalogChoice[];
   property_types: CatalogChoice[];
   title_document_types: CatalogChoice[];

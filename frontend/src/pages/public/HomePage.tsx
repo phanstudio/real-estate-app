@@ -1,39 +1,54 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, WifiOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CityBentoGrid,
-  FeaturedProjectsShowcase,
   HeroSection,
   PropertyCard,
-  ServicesAccordion,
+  RecommendedForYouSection,
+  TrustAndPartnerSection,
 } from "../../features/marketplace";
 import { propertiesApi } from "../../lib/api";
+import { useAuth } from "../../lib/auth-context";
 import { cachePropertiesSnapshot, readListingsCache } from "../../lib/listings-cache";
-import type { Property } from "../../types";
+import { cn } from "../../lib/format";
+import { setPendingAction, consumePendingAction } from "../../lib/pending-action";
+import { getPrimaryLocationHint, setLocationOverride } from "../../lib/search-clues";
+import type { Property, RecommendationsResponse } from "../../types";
+
+const INTENT_TABS = [
+  { key: "all", label: "All" },
+  { key: "buy", label: "Buy" },
+  { key: "rent", label: "Rent" },
+  { key: "shortlet", label: "Shortlet" },
+  { key: "land", label: "Land" },
+];
 
 export function HomePage() {
-  const [featured, setFeatured] = useState<Property[]>([]);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [recs, setRecs] = useState<RecommendationsResponse | null>(null);
   const [latest, setLatest] = useState<Property[]>([]);
+  const [intentTab, setIntentTab] = useState("all");
   const [offlineBanner, setOfflineBanner] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
-  const loadHome = useCallback(async () => {
+  const loadHome = useCallback(async (overrideLoc?: { area?: string; state?: string }) => {
     setRetrying(true);
     try {
-      const [featRows, allRows] = await Promise.all([
-        propertiesApi.listPublic({ featured_only: true }),
+      const hint = overrideLoc ?? getPrimaryLocationHint();
+      const [recData, allRows] = await Promise.all([
+        propertiesApi.getRecommendations({ ...hint, limit: 4 }),
         propertiesApi.listPublic(),
       ]);
-      setFeatured(featRows);
-      setLatest(allRows.slice(0, 6));
+      setRecs(recData);
+      setLatest(allRows);
       cachePropertiesSnapshot("home", allRows.slice(0, 12));
       setOfflineBanner(false);
     } catch {
       const cached = readListingsCache<Property[]>("home");
       if (cached?.data?.length) {
-        setLatest(cached.data.slice(0, 6));
-        setFeatured(cached.data.filter((p) => p.is_featured));
+        setLatest(cached.data);
       }
       setOfflineBanner(true);
     } finally {
@@ -43,7 +58,49 @@ export function HomePage() {
 
   useEffect(() => {
     void loadHome();
-  }, [loadHome]);
+  }, [loadHome, user?.id]);
+
+  useEffect(() => {
+    if (!user) return;
+    const action = consumePendingAction("save_property");
+    const pid = action?.payload?.propertyId;
+    if (typeof pid === "string") {
+      propertiesApi
+        .saveProperty(pid)
+        .then(() => void loadHome())
+        .catch(() => {});
+    }
+  }, [user, loadHome]);
+
+  function handleChangeArea(loc: { area?: string; state?: string }) {
+    setLocationOverride(loc);
+    void loadHome({ area: loc.area, state: loc.state });
+  }
+
+  async function handleToggleSave(propertyId: string, currentlySaved: boolean) {
+    if (!user) {
+      setPendingAction({
+        type: "save_property",
+        returnTo: "/",
+        payload: { propertyId },
+      });
+      navigate("/login", { state: { from: "/" } });
+      return;
+    }
+    if (currentlySaved) {
+      await propertiesApi.unsaveProperty(propertyId);
+    } else {
+      await propertiesApi.saveProperty(propertyId);
+    }
+    const toggle = (list: Property[]) =>
+      list.map((p) => (p.id === propertyId ? { ...p, is_saved: !currentlySaved } : p));
+    setLatest(toggle);
+    setRecs((prev) => (prev ? { ...prev, recommended: toggle(prev.recommended) } : prev));
+  }
+
+  const intentFiltered = latest
+    .filter((p) => intentTab === "all" || p.listing_type === intentTab)
+    .slice(0, 8);
 
   return (
     <div>
@@ -66,36 +123,69 @@ export function HomePage() {
           </div>
         </div>
       )}
-      <HeroSection />
-      <FeaturedProjectsShowcase properties={featured.length > 0 ? featured : latest} />
-      <CityBentoGrid />
 
+      <HeroSection />
+
+      {recs && (
+        <RecommendedForYouSection
+          inferred={recs.inferred_location}
+          properties={recs.recommended}
+          activeMarkets={recs.active_markets}
+          onChangeLocation={handleChangeArea}
+          onToggleSave={handleToggleSave}
+        />
+      )}
+
+      <CityBentoGrid activeMarkets={recs?.active_markets} />
+
+      {/* Explore by Goal (clean intent-tabbed discovery grid) */}
       <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
-        <div className="mb-8 flex items-end justify-between gap-4">
+        <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <h2 className="font-display text-3xl font-semibold tracking-tight text-ink">
-              Verified Residences & Plots
+              Explore Homes &amp; Plots
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
-              Only admin-reviewed properties with verified Nigerian title documents appear here.
+              Browse available properties by how you plan to move or invest.
             </p>
           </div>
-          <Link
-            to="/properties"
-            className="rounded-full border border-line px-4 py-2 text-xs font-medium text-ink hover:bg-stone"
-          >
-            Browse All
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {INTENT_TABS.map((t) => (
+              <button
+                key={t.key}
+                type="button"
+                onClick={() => setIntentTab(t.key)}
+                className={cn(
+                  "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
+                  intentTab === t.key
+                    ? "border-ink bg-ink text-white"
+                    : "border-line bg-white text-ink-muted hover:text-ink",
+                )}
+              >
+                {t.label}
+              </button>
+            ))}
+            <Link
+              to={
+                intentTab === "all"
+                  ? "/properties"
+                  : `/properties?listing_type=${encodeURIComponent(intentTab)}`
+              }
+              className="rounded-full border border-line px-4 py-1.5 text-xs font-medium text-ink hover:bg-stone"
+            >
+              View All
+            </Link>
+          </div>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {latest.map((item) => (
-            <PropertyCard key={item.id} property={item} />
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {intentFiltered.map((item) => (
+            <PropertyCard key={item.id} property={item} onToggleSave={handleToggleSave} />
           ))}
         </div>
       </section>
 
-      <ServicesAccordion />
+      <TrustAndPartnerSection />
     </div>
   );
 }

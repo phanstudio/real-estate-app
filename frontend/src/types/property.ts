@@ -199,3 +199,16 @@ export interface PropertyFilters {
   q?: string;
   sort?: string;
 }
+
+export interface InferredLocation {
+  area?: string | null;
+  state?: string | null;
+  source: string;
+  reason_label: string;
+}
+
+export interface RecommendationsResponse {
+  inferred_location: InferredLocation;
+  recommended: Property[];
+  active_markets: { state: string; listing_count: number; areas: string[] }[];
+}

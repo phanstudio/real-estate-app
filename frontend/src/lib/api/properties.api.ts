@@ -4,6 +4,7 @@ import type {
   PropertyFilters,
   PropertyPayload,
   PropertySearchResponse,
+  RecommendationsResponse,
   SavedPropertyItem,
   SearchAlertItem,
 } from "../../types";
@@ -18,6 +19,16 @@ export const propertiesApi = {
     apiRequest<PropertySearchResponse>(
       `/api/properties/search${buildQuery(filters as Record<string, string | number | boolean | undefined>)}`,
     ),
+  getRecommendations: (
+    params: {
+      recent_area?: string;
+      recent_state?: string;
+      recent_listing_type?: string;
+      lat?: number;
+      lng?: number;
+      limit?: number;
+    } = {},
+  ) => apiRequest<RecommendationsResponse>(`/api/properties/recommendations${buildQuery(params)}`),
   getSimilar: (idOrSlug: string, limit = 4) =>
     apiRequest<Property[]>(`/api/properties/${idOrSlug}/similar${buildQuery({ limit })}`),
   listSaved: () => apiRequest<SavedPropertyItem[]>("/api/saved-properties"),

@@ -216,3 +216,22 @@ class SearchAlertRead(SQLModel):
     is_active: bool
     last_matched_at: Optional[datetime] = None
     created_at: datetime
+
+
+class InferredLocation(SQLModel):
+    area: Optional[str] = None
+    state: Optional[str] = None
+    source: str
+    reason_label: str
+
+
+class ActiveMarketRead(SQLModel):
+    state: str
+    listing_count: int
+    areas: List[str] = []
+
+
+class RecommendationsResponse(SQLModel):
+    inferred_location: InferredLocation
+    recommended: List[PropertyRead] = []
+    active_markets: List[ActiveMarketRead] = []

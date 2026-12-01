@@ -1,3 +1,4 @@
+from collections import Counter
 from statistics import median
 from typing import List, Optional
 
@@ -5,13 +6,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session, or_, select
 
 from ..database import get_session
+from ..models.customer_features import SavedProperty, SearchAlert, UserSearchHistory
+from ..models.deal import Inspection, Offer
 from ..models.property import Property
 from ..models.user import User
 from ..rbac import get_optional_user, require_permission
 from ..schemas.property import (
+    ActiveMarketRead,
     AreaSuggestion,
     ClosestOptionsBundle,
     HigherPriceOption,
+    InferredLocation,
     NearbyAreaOption,
     PropertyCreate,
     PropertyDetailRead,
@@ -19,13 +24,18 @@ from ..schemas.property import (
     PropertyReviewRequest,
     PropertySearchResponse,
     PropertyUpdate,
+    RecommendationsResponse,
     RelaxedFilterOption,
     TypicalPriceRange,
 )
+from ..security import new_id
 from ..services.hydrators import hydrate_properties, hydrate_property_detail
 from ..services.nigeria_locations import (
+    build_live_catalog_payload,
     canonical_area_name,
+    find_nearest_area,
     get_nearby_areas,
+    infer_location_from_text,
     is_known_area,
     suggest_closest_areas,
 )
@@ -159,6 +169,25 @@ def search_public_properties(
     )
     props = session.exec(stmt).all()
     uid = current_user.id if current_user else None
+
+    if current_user and any([effective_area, city, state, q, listing_type]):
+        try:
+            session.add(
+                UserSearchHistory(
+                    id=new_id(),
+                    user_id=current_user.id,
+                    state=state,
+                    city=city,
+                    area=effective_area,
+                    listing_type=listing_type,
+                    max_price=eff_max,
+                    query_text=(q or "").strip(),
+                )
+            )
+            session.commit()
+        except Exception:
+            session.rollback()
+
     hydrated_items = hydrate_properties(session, props, current_user_id=uid)
 
     if hydrated_items:
@@ -413,6 +442,184 @@ def list_review_queue(
     stmt = select(Property).where(Property.status == status).order_by(Property.submitted_at.asc())
     props = session.exec(stmt).all()
     return [hydrate_property_detail(session, p) for p in props]
+
+
+@router.get("/recommendations", response_model=RecommendationsResponse)
+def get_personalized_recommendations(
+    recent_area: Optional[str] = None,
+    recent_state: Optional[str] = None,
+    recent_listing_type: Optional[str] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+    limit: int = Query(default=8, ge=1, le=20),
+    current_user: Optional[User] = Depends(get_optional_user),
+    session: Session = Depends(get_session),
+):
+    """Infers customer location from account & search clues and returns tailored recommendations + live active markets."""
+    published = session.exec(
+        select(Property)
+        .where(Property.status.in_(["published", "reserved"]))
+        .order_by(Property.is_featured.desc(), Property.views_count.desc(), Property.published_at.desc())
+    ).all()
+
+    live_catalog = build_live_catalog_payload(published)
+    active_markets = [ActiveMarketRead(**m) for m in live_catalog.get("active_markets", [])]
+
+    inf_area: Optional[str] = None
+    inf_state: Optional[str] = None
+    source = "popular_market"
+    reason_label = "Popular right now"
+
+    # 1. Explicit client search clue / manual location override
+    if recent_area or recent_state:
+        inf_area = canonical_area_name(recent_area) or (recent_area.strip() if recent_area else None)
+        inf_state = recent_state.strip() if recent_state else None
+        if inf_area and not inf_state:
+            match = next(
+                (p for p in published if p.area.lower() == inf_area.lower()),
+                None,
+            )
+            if match:
+                inf_state = match.state
+        source = "recent_search"
+        reason_label = f"Based on your recent search in {inf_area or inf_state}"
+
+    # 2. Signed-in user's search history
+    if not inf_area and not inf_state and current_user:
+        hist = session.exec(
+            select(UserSearchHistory)
+            .where(UserSearchHistory.user_id == current_user.id)
+            .order_by(UserSearchHistory.created_at.desc())
+        ).first()
+        if hist and (hist.area or hist.state):
+            inf_area = hist.area
+            inf_state = hist.state
+            if not recent_listing_type and hist.listing_type:
+                recent_listing_type = hist.listing_type
+            source = "recent_search"
+            reason_label = f"Based on your recent search in {inf_area or inf_state}"
+
+    # 3. Signed-in user's saved listings
+    if not inf_area and not inf_state and current_user:
+        saved_rows = session.exec(
+            select(SavedProperty).where(SavedProperty.user_id == current_user.id)
+        ).all()
+        if saved_rows:
+            prop_map = {p.id: p for p in published}
+            area_counter: Counter[tuple[str, str]] = Counter()
+            for s in saved_rows:
+                sp = prop_map.get(s.property_id) or session.get(Property, s.property_id)
+                if sp and (sp.area or sp.state):
+                    area_counter[(sp.area, sp.state)] += 1
+            if area_counter:
+                (inf_area, inf_state), _ = area_counter.most_common(1)[0]
+                source = "saved_listings"
+                reason_label = f"Based on your saved homes in {inf_area or inf_state}"
+
+    # 4. Signed-in user's watched search alerts
+    if not inf_area and not inf_state and current_user:
+        alert = session.exec(
+            select(SearchAlert)
+            .where(SearchAlert.user_id == current_user.id, SearchAlert.is_active == True)  # noqa: E712
+            .order_by(SearchAlert.created_at.desc())
+        ).first()
+        if alert and alert.filters_json:
+            a_area = alert.filters_json.get("area")
+            a_state = alert.filters_json.get("state")
+            if a_area or a_state:
+                inf_area = str(a_area) if a_area else None
+                inf_state = str(a_state) if a_state else None
+                source = "search_alerts"
+                reason_label = f"Based on your search alert in {inf_area or inf_state}"
+
+    # 5. Signed-in user's past viewings or offers
+    if not inf_area and not inf_state and current_user:
+        latest_insp = session.exec(
+            select(Inspection)
+            .where(Inspection.customer_id == current_user.id)
+            .order_by(Inspection.created_at.desc())
+        ).first()
+        latest_offer = session.exec(
+            select(Offer)
+            .where(Offer.customer_id == current_user.id)
+            .order_by(Offer.created_at.desc())
+        ).first()
+        target_pid = (latest_insp.property_id if latest_insp else None) or (
+            latest_offer.property_id if latest_offer else None
+        )
+        if target_pid:
+            act_prop = session.get(Property, target_pid)
+            if act_prop:
+                inf_area = act_prop.area or None
+                inf_state = act_prop.state or None
+                source = "past_activity"
+                reason_label = f"Based on your recent activity in {inf_area or inf_state}"
+
+    # 6. Signed-in user's profile bio clues
+    if not inf_area and not inf_state and current_user and current_user.bio:
+        clue = infer_location_from_text(current_user.bio)
+        if clue:
+            inf_area = clue.get("area")
+            inf_state = clue.get("state")
+            source = "profile"
+            reason_label = f"Based on your profile in {inf_area or inf_state}"
+
+    # 7. Optional geolocation clue
+    if not inf_area and not inf_state and lat is not None and lng is not None:
+        nearest = find_nearest_area(lat, lng)
+        if nearest:
+            inf_area = nearest["area"]
+            inf_state = nearest["state"]
+            source = "geolocation"
+            reason_label = f"Near your location in {inf_area}"
+
+    # 8. Fallback to top active market
+    if not inf_area and not inf_state:
+        top_state = active_markets[0].state if active_markets else "Lagos"
+        inf_state = top_state
+        source = "popular_market"
+        reason_label = f"Popular right now in {top_state}"
+
+    # Build prioritized recommendation list (exact area -> nearby areas -> state -> top published)
+    chosen: List[Property] = []
+    seen_ids: set[str] = set()
+
+    def _add_matches(candidates: List[Property]) -> None:
+        if recent_listing_type:
+            candidates = sorted(
+                candidates,
+                key=lambda p: (0 if p.listing_type == recent_listing_type else 1),
+            )
+        for p in candidates:
+            if p.id not in seen_ids:
+                chosen.append(p)
+                seen_ids.add(p.id)
+                if len(chosen) >= limit:
+                    return
+
+    if inf_area:
+        _add_matches([p for p in published if p.area.lower() == inf_area.lower()])
+        if len(chosen) < limit:
+            nearby_names = [n["area"].lower() for n in get_nearby_areas(inf_area, limit=5)]
+            _add_matches([p for p in published if p.area.lower() in nearby_names])
+
+    if inf_state and len(chosen) < limit:
+        _add_matches([p for p in published if p.state.lower() == inf_state.lower()])
+
+    if len(chosen) < min(4, limit):
+        _add_matches(published)
+
+    uid = current_user.id if current_user else None
+    return RecommendationsResponse(
+        inferred_location=InferredLocation(
+            area=inf_area,
+            state=inf_state,
+            source=source,
+            reason_label=reason_label,
+        ),
+        recommended=hydrate_properties(session, chosen[:limit], current_user_id=uid),
+        active_markets=active_markets,
+    )
 
 
 @router.get("/{id_or_slug}/similar", response_model=List[PropertyRead])

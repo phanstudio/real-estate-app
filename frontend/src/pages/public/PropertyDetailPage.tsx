@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { FeeBreakdownCard, StatusPill } from "../../components/ui";
+import { StatusPill } from "../../components/ui";
 import { BookInspectionModal, MakeOfferModal } from "../../features/deals";
 import {
   AmenitiesSection,
@@ -402,16 +402,6 @@ export function PropertyDetailPage() {
               </button>
             </div>
           </section>
-
-          <div id="fee-breakdown" className="border-t border-line pt-7">
-            <FeeBreakdownCard
-              baseAmount={property.price_ngn}
-              agencyFee={property.agency_fee_ngn}
-              legalFee={property.legal_fee_ngn}
-              cautionFee={property.caution_fee_ngn}
-              serviceCharge={property.service_charge_ngn}
-            />
-          </div>
 
           {/* Where you'll be */}
           <WhereYoullBeSection property={property} />

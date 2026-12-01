@@ -1,8 +1,11 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from sqlmodel import Session, select
 
+from ..database import get_session
+from ..models.property import Property
 from ..services.nigeria_locations import (
+    build_live_catalog_payload,
     find_nearest_area,
-    get_catalog_payload,
     suggest_closest_areas,
 )
 
@@ -10,8 +13,11 @@ router = APIRouter(prefix="/api/catalog", tags=["catalog"])
 
 
 @router.get("/locations")
-def get_locations_and_catalog():
-    return get_catalog_payload()
+def get_locations_and_catalog(session: Session = Depends(get_session)):
+    published = session.exec(
+        select(Property).where(Property.status.in_(["published", "reserved"]))
+    ).all()
+    return build_live_catalog_payload(published)
 
 
 @router.get("/area-suggest")
