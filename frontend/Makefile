@@ -1,4 +1,4 @@
-.PHONY: build up down shell logs
+.PHONY: build up down shell lint r-build logs
 
 build:
 	docker compose up --build
@@ -17,6 +17,9 @@ test:
 
 lint:
 	docker compose run --rm react-app npm run lint
+
+r-build:
+	docker compose run --rm react-app npm run build
 
 logs:
 	docker compose logs -f api
