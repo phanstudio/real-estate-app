@@ -112,7 +112,7 @@ export function HeroSearchBar() {
 
   return (
     <form onSubmit={handleSearch} className="w-full max-w-5xl">
-      <div className="inline-flex flex-wrap gap-1 rounded-t-2xl border border-b-0 border-line bg-stone/95 p-1.5 backdrop-blur-md">
+      {/* <div className="inline-flex flex-wrap gap-1 rounded-t-2xl border border-b-0 border-line bg-stone/95 p-1.5 backdrop-blur-md">
         {TABS.map((tab) => (
           <button
             key={tab.value}
@@ -128,9 +128,9 @@ export function HeroSearchBar() {
             {tab.label}
           </button>
         ))}
-      </div>
+      </div> */}
 
-      <div className="grid gap-3 rounded-b-3xl rounded-tr-3xl border border-line bg-white/95 p-4 shadow-xl backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-12">
+      <div className="grid gap-3 rounded-b-3xl rounded-t-3xl border border-line bg-white/95 p-4 shadow-xl backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
             Where

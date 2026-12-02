@@ -39,10 +39,9 @@ export function ServicesAccordion() {
         <h2 className="font-display text-3xl font-semibold tracking-tight text-ink">
           Our Expert Property Services
         </h2>
-        <p className="max-w-sm text-sm text-ink-muted">
-          Comprehensive real estate governance delivering trusted guidance from draft review to
-          final ownership ledger.
-        </p>
+        {/* <p className="max-w-sm text-sm text-ink-muted">
+          Various services
+        </p> */}
       </div>
 
       <div className="grid gap-3 lg:flex lg:h-72">

@@ -6,7 +6,7 @@ import {
   HeroSection,
   PropertyCard,
   RecommendedForYouSection,
-  TrustAndPartnerSection,
+  ServicesAccordion,
 } from "../../features/marketplace";
 import { propertiesApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
@@ -70,7 +70,7 @@ export function HomePage() {
       propertiesApi
         .saveProperty(pid)
         .then(() => void loadHome())
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [user, loadHome]);
 
@@ -195,7 +195,7 @@ export function HomePage() {
         )}
       </section>
 
-      <TrustAndPartnerSection />
+      <ServicesAccordion />
     </div>
   );
 }
