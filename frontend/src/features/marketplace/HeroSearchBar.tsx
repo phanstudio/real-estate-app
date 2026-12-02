@@ -3,18 +3,9 @@ import { LocateFixed, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useCatalog } from "../../hooks/useCatalog";
 import { catalogApi } from "../../lib/api";
-import { cn } from "../../lib/format";
 import { recordSearchClue, setLocationOverride } from "../../lib/search-clues";
 import { Combobox, type ComboboxOption } from "../../components/ui";
 import { UnifiedWhereInput } from "./UnifiedWhereInput";
-
-const TABS = [
-  { value: "buy", label: "Buy" },
-  { value: "rent", label: "Rent" },
-  { value: "shortlet", label: "Shortlet" },
-  { value: "land", label: "Land" },
-  { value: "off_plan", label: "Off-Plan" },
-];
 
 const PRICE_OPTIONS: ComboboxOption[] = [
   { value: "25000000", label: "Up to ₦25M" },
@@ -27,7 +18,7 @@ const PRICE_OPTIONS: ComboboxOption[] = [
 export function HeroSearchBar() {
   const navigate = useNavigate();
   const { catalog } = useCatalog();
-  const [listingType, setListingType] = useState("buy");
+  const listingType = "buy";
   const [selectedState, setSelectedState] = useState<string | undefined>(undefined);
   const [selectedArea, setSelectedArea] = useState<string | undefined>(undefined);
   const [selectedGeo, setSelectedGeo] = useState<{

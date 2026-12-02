@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Clock, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useCatalog } from "../../hooks/useCatalog";
 import { catalogApi, type PlaceSuggestion } from "../../lib/api";
@@ -45,20 +46,71 @@ export function UnifiedWhereInput({
   const [remotePlaces, setRemotePlaces] = useState<PlaceSuggestion[]>([]);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const dropdownRef = useRef<HTMLDivElement | null>(null);
+  const [coords, setCoords] = useState<{
+    top: number;
+    bottom: number;
+    left: number;
+    width: number;
+    openAbove: boolean;
+  }>({
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 320,
+    openAbove: false,
+  });
 
   useEffect(() => {
     setQuery(displayValue);
   }, [displayValue]);
 
   useEffect(() => {
+    if (!open) return;
+
+    function updatePosition() {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const width = Math.min(Math.max(rect.width, 320), window.innerWidth - 24);
+      const left = Math.min(Math.max(12, rect.left), Math.max(12, window.innerWidth - width - 12));
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const openAbove = spaceBelow < 320 && rect.top > spaceBelow;
+      setCoords({
+        top: rect.bottom + 8,
+        bottom: window.innerHeight - rect.top + 8,
+        left,
+        width,
+        openAbove,
+      });
+    }
+
     function handleOutside(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (containerRef.current?.contains(target) || dropdownRef.current?.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    }
+
+    function handleKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
         setOpen(false);
       }
     }
+
+    updatePosition();
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
     document.addEventListener("mousedown", handleOutside);
-    return () => document.removeEventListener("mousedown", handleOutside);
-  }, []);
+    window.addEventListener("keydown", handleKey);
+    return () => {
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+      document.removeEventListener("mousedown", handleOutside);
+      window.removeEventListener("keydown", handleKey);
+    };
+  }, [open]);
 
   const allDestinations = useMemo<SearchableLocation[]>(() => {
     if (catalog.searchable_locations && catalog.searchable_locations.length > 0) {
@@ -238,127 +290,139 @@ export function UnifiedWhereInput({
         )}
       </div>
 
-      {open && (
-        <div className="absolute left-0 z-50 mt-2 w-full min-w-[300px] overflow-hidden rounded-3xl border border-line bg-white p-2 shadow-xl">
-          <button
-            type="button"
-            onClick={handleNearMe}
-            disabled={locating}
-            className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-xs font-medium text-ink transition-colors hover:bg-stone"
+      {open &&
+        createPortal(
+          <div
+            ref={dropdownRef}
+            style={{
+              position: "fixed",
+              ...(coords.openAbove ? { bottom: coords.bottom } : { top: coords.top }),
+              left: coords.left,
+              width: coords.width,
+              zIndex: 9999,
+            }}
+            className="overflow-hidden rounded-3xl border border-line bg-white p-2 shadow-2xl"
           >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone text-ink">
-              <LocateFixed size={14} />
-            </span>
-            <div>
-              <p className="font-semibold">{locating ? "Finding nearby..." : "Near me"}</p>
-              <p className="text-[11px] text-ink-muted">
-                {geoNote || "Search properties near your current location"}
-              </p>
-            </div>
-          </button>
+            <button
+              type="button"
+              onClick={handleNearMe}
+              disabled={locating}
+              className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-xs font-medium text-ink transition-colors hover:bg-stone"
+            >
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-stone text-ink">
+                <LocateFixed size={14} />
+              </span>
+              <div>
+                <p className="font-semibold">{locating ? "Finding nearby..." : "Near me"}</p>
+                <p className="text-[11px] text-ink-muted">
+                  {geoNote || "Search properties near your current location"}
+                </p>
+              </div>
+            </button>
 
-          {recentClues.length > 0 && !isTypingQuery && (
+            {recentClues.length > 0 && !isTypingQuery && (
+              <div className="mt-1 border-t border-line pt-2">
+                <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+                  Recent Searches
+                </p>
+                <div className="flex flex-wrap gap-1.5 px-2 pb-1">
+                  {recentClues.slice(0, 4).map((clue) => (
+                    <button
+                      key={`${clue.label}-${clue.timestamp}`}
+                      type="button"
+                      onClick={() => {
+                        onSelect({ state: clue.state, area: clue.area });
+                        setOpen(false);
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-stone/60 px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-stone"
+                    >
+                      <Clock size={10} /> {clue.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="mt-1 border-t border-line pt-2">
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
-                Recent Searches
+                {isTypingQuery
+                  ? searchingPlaces
+                    ? "Searching all Nigerian locations..."
+                    : "All Matching Places across Nigeria"
+                  : "Popular Destinations"}
               </p>
-              <div className="flex flex-wrap gap-1.5 px-2 pb-1">
-                {recentClues.slice(0, 4).map((clue) => (
-                  <button
-                    key={`${clue.label}-${clue.timestamp}`}
-                    type="button"
-                    onClick={() => {
-                      onSelect({ state: clue.state, area: clue.area });
-                      setOpen(false);
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-line bg-stone/60 px-2.5 py-1 text-[11px] font-medium text-ink hover:bg-stone"
-                  >
-                    <Clock size={10} /> {clue.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <div className="mt-1 border-t border-line pt-2">
-            <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
-              {isTypingQuery
-                ? searchingPlaces
-                  ? "Searching all Nigerian locations..."
-                  : "All Matching Places across Nigeria"
-                : "Popular Destinations"}
-            </p>
-            <div className="max-h-64 overflow-y-auto">
-              {isTypingQuery ? (
-                remotePlaces.length > 0 ? (
-                  remotePlaces.map((item) => (
+              <div className="max-h-64 overflow-y-auto">
+                {isTypingQuery ? (
+                  remotePlaces.length > 0 ? (
+                    remotePlaces.map((item) => (
+                      <button
+                        key={`${item.source}-${item.label}`}
+                        type="button"
+                        onClick={() => selectPlace(item)}
+                        className="flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition-colors hover:bg-stone"
+                      >
+                        <span className="flex items-center gap-2.5">
+                          <MapPin size={14} className="shrink-0 text-ink-muted" />
+                          <span>
+                            <strong className="font-medium text-ink">{item.label}</strong>
+                            <span className="block text-[11px] text-ink-faint capitalize">
+                              {item.level}
+                              {item.source !== "local" ? " · Nearby radius search" : ""}
+                            </span>
+                          </span>
+                        </span>
+                        {item.count > 0 ? (
+                          <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                            {item.count} {item.count === 1 ? "listing" : "listings"}
+                          </span>
+                        ) : (
+                          <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-faint">
+                            Nearby
+                          </span>
+                        )}
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-3 py-3 text-xs text-ink-muted">
+                      {searchingPlaces
+                        ? "Searching states, LGAs & streets..."
+                        : "Keep typing a state, LGA, district, or street in Nigeria."}
+                    </p>
+                  )
+                ) : (
+                  localDefaultSuggestions.map((item) => (
                     <button
-                      key={`${item.source}-${item.label}`}
+                      key={`${item.type}-${item.label}`}
                       type="button"
-                      onClick={() => selectPlace(item)}
+                      onClick={() => {
+                        onSelect({
+                          state: item.state,
+                          area: item.area ?? undefined,
+                        });
+                        setOpen(false);
+                      }}
                       className="flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition-colors hover:bg-stone"
                     >
                       <span className="flex items-center gap-2.5">
                         <MapPin size={14} className="shrink-0 text-ink-muted" />
                         <span>
                           <strong className="font-medium text-ink">{item.label}</strong>
-                          <span className="block text-[11px] text-ink-faint capitalize">
-                            {item.level}
-                            {item.source !== "local" ? " · Nearby radius search" : ""}
-                          </span>
+                          {item.city && (
+                            <span className="block text-[11px] text-ink-faint">{item.city}</span>
+                          )}
                         </span>
                       </span>
-                      {item.count > 0 ? (
-                        <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-[10px] font-medium text-ink-muted">
-                          {item.count} {item.count === 1 ? "listing" : "listings"}
-                        </span>
-                      ) : (
-                        <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-faint">
-                          Nearby
-                        </span>
-                      )}
+                      <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                        {item.count} {item.count === 1 ? "listing" : "listings"}
+                      </span>
                     </button>
                   ))
-                ) : (
-                  <p className="px-3 py-3 text-xs text-ink-muted">
-                    {searchingPlaces
-                      ? "Searching states, LGAs & streets..."
-                      : "Keep typing a state, LGA, district, or street in Nigeria."}
-                  </p>
-                )
-              ) : (
-                localDefaultSuggestions.map((item) => (
-                  <button
-                    key={`${item.type}-${item.label}`}
-                    type="button"
-                    onClick={() => {
-                      onSelect({
-                        state: item.state,
-                        area: item.area ?? undefined,
-                      });
-                      setOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition-colors hover:bg-stone"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <MapPin size={14} className="shrink-0 text-ink-muted" />
-                      <span>
-                        <strong className="font-medium text-ink">{item.label}</strong>
-                        {item.city && (
-                          <span className="block text-[11px] text-ink-faint">{item.city}</span>
-                        )}
-                      </span>
-                    </span>
-                    <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-[10px] font-medium text-ink-muted">
-                      {item.count} {item.count === 1 ? "listing" : "listings"}
-                    </span>
-                  </button>
-                ))
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
