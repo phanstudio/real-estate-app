@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowRight, Briefcase, Building2, Home, KeyRound, Sparkles } from "lucide-react";
+import { ArrowRight, Briefcase, Building2, Home, KeyRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";

@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { ArrowRight, Building2, Sparkles } from "lucide-react";
+import { ArrowRight, Building2 } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";
-import { peekPendingAction, type PendingActionType } from "../../lib/pending-action";
+import { peekPendingAction } from "../../lib/pending-action";
 
 const DEMO_ACCOUNTS = [
   { label: "Customer", email: "customer@urbanova.ng" },
@@ -12,24 +12,6 @@ const DEMO_ACCOUNTS = [
   { label: "Admin", email: "admin@urbanova.ng" },
 ];
 
-function getContinuationCopy(actionType?: PendingActionType, hasReturnTo?: boolean): string | null {
-  if (actionType === "save_property") {
-    return "Sign in to save this property — we'll return you right where you left off.";
-  }
-  if (actionType === "open_offer") {
-    return "Sign in to place your offer — your listing and scroll position are saved.";
-  }
-  if (actionType === "open_booking") {
-    return "Sign in to schedule your viewing — we'll open your booking right away.";
-  }
-  if (actionType === "create_alert") {
-    return "Sign in to activate your search alert — we'll notify you as soon as a match goes live.";
-  }
-  if (hasReturnTo) {
-    return "Sign in to continue — we'll take you right back to your page.";
-  }
-  return null;
-}
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -37,7 +19,6 @@ export function LoginPage() {
   const location = useLocation();
   const pending = peekPendingAction();
   const from = (location.state as { from?: string } | null)?.from || pending?.returnTo;
-  const continuationCopy = getContinuationCopy(pending?.type, Boolean(from));
 
   const [email, setEmail] = useState(pending ? "customer@urbanova.ng" : "admin@urbanova.ng");
   const [password, setPassword] = useState("urbanova2026");
