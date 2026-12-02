@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from sqlalchemy import Column, JSON
 from sqlmodel import Field, SQLModel
@@ -42,6 +42,7 @@ class Property(SQLModel, table=True):
     furnishing: str = Field(default="unfurnished")  # unfurnished | semi_furnished | furnished
     amenities: List[str] = Field(default_factory=list, sa_column=Column(JSON))
     images: List[str] = Field(default_factory=list, sa_column=Column(JSON))
+    gallery: List[Dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
 
     # Title Verification
     title_document_type: str = Field(default="c_of_o")

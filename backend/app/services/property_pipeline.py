@@ -1,15 +1,79 @@
 from datetime import datetime
 import re
-from typing import Optional
+from typing import Any, Dict, List, Optional
 
 from fastapi import HTTPException
 from sqlmodel import Session
 
 from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
-from ..schemas.property import PropertyCreate, PropertyReviewRequest, PropertyUpdate
+from ..schemas.property import PropertyCreate, PropertyPhoto, PropertyReviewRequest, PropertyUpdate
 from ..security import new_id
 from .nigeria_dataset import resolve_coordinates_for_place, upsert_location_from_property
+
+
+def normalize_gallery(
+    gallery: Optional[List[PropertyPhoto | Dict[str, Any]]],
+    images: Optional[List[str]],
+    existing_gallery: Optional[List[Dict[str, Any]]] = None,
+) -> tuple[List[str], List[Dict[str, Any]]]:
+    """Keep Property.images and Property.gallery synchronized in both directions."""
+    if gallery is not None:
+        normalized: List[Dict[str, Any]] = []
+        for item in gallery:
+            raw = item.model_dump() if hasattr(item, "model_dump") else dict(item)
+            url = str(raw.get("url") or "").strip()
+            if not url:
+                continue
+            thumb = str(raw.get("thumbnail_url") or "").strip() or url
+            section = str(raw.get("section") or "Other").strip() or "Other"
+            caption = str(raw.get("caption") or "").strip()
+            normalized.append(
+                {
+                    "url": url,
+                    "thumbnail_url": thumb,
+                    "section": section,
+                    "caption": caption,
+                }
+            )
+        return [g["url"] for g in normalized], normalized
+
+    if images is not None:
+        existing_by_url: Dict[str, Dict[str, Any]] = {}
+        for item in existing_gallery or []:
+            u = str(item.get("url") or "").strip()
+            if u and u not in existing_by_url:
+                existing_by_url[u] = item
+
+        synced_images: List[str] = []
+        synced_gallery: List[Dict[str, Any]] = []
+        for idx, raw_url in enumerate(images):
+            url = str(raw_url or "").strip()
+            if not url:
+                continue
+            synced_images.append(url)
+            prev = existing_by_url.get(url)
+            if prev:
+                synced_gallery.append(
+                    {
+                        "url": url,
+                        "thumbnail_url": str(prev.get("thumbnail_url") or url),
+                        "section": str(prev.get("section") or ("Exterior" if idx == 0 else "Other")),
+                        "caption": str(prev.get("caption") or ""),
+                    }
+                )
+            else:
+                synced_gallery.append(
+                    {
+                        "url": url,
+                        "thumbnail_url": url,
+                        "section": "Exterior" if idx == 0 else "Other",
+                        "caption": "",
+                    }
+                )
+        return synced_images, synced_gallery
+
+    return [], []
 
 
 def _slugify(text: str) -> str:
@@ -68,6 +132,7 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
     initial_status = "pending_review" if payload.submit_for_review else "draft"
     now = datetime.utcnow()
     coords = resolve_coordinates_for_place(session, payload.state, payload.area)
+    synced_images, synced_gallery = normalize_gallery(payload.gallery, payload.images)
     prop = Property(
         id=new_id(),
         slug=_slugify(f"{payload.title}-{payload.area or payload.city}"),
@@ -96,7 +161,8 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         area_sqm=max(payload.area_sqm, 0),
         furnishing=payload.furnishing,
         amenities=payload.amenities,
-        images=payload.images,
+        images=synced_images,
+        gallery=synced_gallery,
         title_document_type=payload.title_document_type,
         title_document_url=payload.title_document_url,
         title_verified=False,
@@ -140,6 +206,17 @@ def update_property_listing(
         _validate_partner(session, data["agent_id"], "agent")
     if "is_featured" in data and actor.role != "admin":
         data.pop("is_featured")
+
+    if "gallery" in data or "images" in data:
+        raw_gallery = data.pop("gallery", None)
+        raw_images = data.pop("images", None)
+        synced_images, synced_gallery = normalize_gallery(
+            raw_gallery,
+            raw_images,
+            existing_gallery=prop.gallery,
+        )
+        prop.images = synced_images
+        prop.gallery = synced_gallery
 
     for field, value in data.items():
         setattr(prop, field, value)

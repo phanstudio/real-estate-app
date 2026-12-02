@@ -9,6 +9,7 @@ import {
   ReviewFeedbackBanner,
 } from "../../features/properties";
 import { propertiesApi } from "../../lib/api";
+import { normalizePropertyGallery } from "../../lib/media";
 import type { PropertyPayload, PropertyStatus } from "../../types";
 
 const EMPTY_FORM: PropertyPayload = {
@@ -36,6 +37,7 @@ const EMPTY_FORM: PropertyPayload = {
   furnishing: "unfurnished",
   amenities: [],
   images: [],
+  gallery: [],
   title_document_type: "c_of_o",
   title_document_url: null,
   landlord_id: null,
@@ -83,6 +85,7 @@ export function StudioPropertyEditorPage() {
         furnishing: prop.furnishing,
         amenities: prop.amenities,
         images: prop.images,
+        gallery: normalizePropertyGallery(prop.gallery, prop.images),
         title_document_type: prop.title_document_type,
         title_document_url: prop.title_document_url,
         landlord_id: prop.landlord_id,

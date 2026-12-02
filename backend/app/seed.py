@@ -93,61 +93,128 @@ USERS = [
     },
 ]
 
-ARCHITECTURAL_PHOTOS = {
+def _unsplash_photo(photo_id: str, section: str, caption: str = "") -> dict:
+    return {
+        "url": f"https://images.unsplash.com/{photo_id}?auto=format&fm=webp&fit=crop&w=1600&q=82",
+        "thumbnail_url": f"https://images.unsplash.com/{photo_id}?auto=format&fm=webp&fit=crop&w=640&q=75",
+        "section": section,
+        "caption": caption,
+    }
+
+
+ARCHITECTURAL_GALLERIES = {
     "ikoyi_villa": [
-        "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1600596542815-ffad4c1539a9", "Exterior", "Cantilevered concrete and glass facade with evening landscape lighting"),
+        _unsplash_photo("photo-1600585154340-be6161a56a0c", "Exterior", "Private courtyard approach and manicured lawn"),
+        _unsplash_photo("photo-1600607687939-ce8a6c25118c", "Living Room", "Double-height formal living room opening onto the terrace"),
+        _unsplash_photo("photo-1600210492486-724fe5c67fb0", "Living Room", "Sunlit lounge with custom oak millwork"),
+        _unsplash_photo("photo-1600566753190-17f0baa2a6c3", "Kitchen", "Minimalist chef's kitchen with waterfall stone island"),
+        _unsplash_photo("photo-1556911220-bff31c812dba", "Kitchen", "Dry prep pantry with integrated Gaggenau appliances"),
+        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Primary suite with floor-to-ceiling terrace glazing"),
+        _unsplash_photo("photo-1617325247661-675ab4b64ae2", "Primary Bedroom", "Walk-in dressing gallery and lounge corner"),
+        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Travertine primary bath with freestanding soaking tub"),
+        _unsplash_photo("photo-1613490493576-7fde63acd811", "Pool & Outdoor", "Private lap pool and shaded outdoor dining deck"),
     ],
     "banana_penthouse": [
-        "https://images.unsplash.com/photo-1600585154526-990dced4db0d?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1600573472592-401b489a3cdc?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600607687644-c7171b42498f?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600566752355-35792bedcfea?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1600585154526-990dced4db0d", "Exterior", "Waterfront tower facade and private arrival court"),
+        _unsplash_photo("photo-1600573472592-401b489a3cdc", "Living Room", "Full-floor lagoon-view reception and entertaining salon"),
+        _unsplash_photo("photo-1600607687644-c7171b42498f", "Living Room", "Evening lounge overlooking Banana Island waterfront"),
+        _unsplash_photo("photo-1556909114-f6e7ad7d3136", "Kitchen", "Miele show kitchen with matte bronze cabinetry"),
+        _unsplash_photo("photo-1617806118233-18e1de247200", "Dining Area", "Ten-seat sculptural dining space"),
+        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Corner primary suite with panoramic sunrise views"),
+        _unsplash_photo("photo-1595526114035-0d45ed16cfbf", "Primary Bedroom", "Private study alcove off the primary suite"),
+        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Spa-grade marble en-suite with rain shower"),
+        _unsplash_photo("photo-1512917774080-9991f1c4c750", "Balcony & Terrace", "Wraparound sky terrace with plunge pool"),
     ],
     "lekki_duplex": [
-        "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600585152220-90363fe7e115?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600566753376-12c8ab7fb75b?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600585153490-76fb20a32601?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1613490493576-7fde63acd811", "Exterior", "Modernist plaster and teak street elevation"),
+        _unsplash_photo("photo-1613977257363-707ba9348227", "Exterior", "Interlocked private compound with dual parking"),
+        _unsplash_photo("photo-1600585152220-90363fe7e115", "Living Room", "Open-concept family living space with recessed lighting"),
+        _unsplash_photo("photo-1600210492486-724fe5c67fb0", "Living Room", "Upper-floor private family lounge"),
+        _unsplash_photo("photo-1600566753376-12c8ab7fb75b", "Kitchen", "Fitted Bosch kitchen with breakfast peninsula"),
+        _unsplash_photo("photo-1617325247661-675ab4b64ae2", "Primary Bedroom", "Spacious primary bedroom with private balcony"),
+        _unsplash_photo("photo-1595526114035-0d45ed16cfbf", "Bedroom", "Guest bedroom suite with built-in wardrobes"),
+        _unsplash_photo("photo-1600585153490-76fb20a32601", "Bathroom", "Contemporary glass-enclosed bathroom"),
     ],
     "vi_shortlet": [
-        "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1560185007-cde436f6a4d0?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1560185127-6ed189bf02f4?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1522708323590-d24dbb6b0267", "Living Room", "Curated designer living area with warm oak accents"),
+        _unsplash_photo("photo-1502672260266-1c1ef2d93688", "Living Room", "Sunlit open-plan loft lounge"),
+        _unsplash_photo("photo-1560448204-e02f11c3d0e2", "Kitchen", "Compact gourmet kitchen stocked for extended stays"),
+        _unsplash_photo("photo-1560185007-cde436f6a4d0", "Primary Bedroom", "Hotel-grade king suite with blackout drapery"),
+        _unsplash_photo("photo-1560185127-6ed189bf02f4", "Primary Bedroom", "Secondary en-suite bedroom"),
+        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Walk-in rain shower and backlit vanity"),
+        _unsplash_photo("photo-1497366811353-6870744d04b2", "Workspace", "Dedicated Starlink-ready executive desk nook"),
     ],
     "maitama_villa": [
-        "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1600566753086-00f18fb6b3ea?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600585154084-4e5fe7c39198?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1600573472550-8090b5e0745e?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1600047509807-ba8f99d2cdde", "Exterior", "Diplomatic-grade limestone villa entrance"),
+        _unsplash_photo("photo-1600566753086-00f18fb6b3ea", "Exterior", "Landscaped garden pavilion and arrival drive"),
+        _unsplash_photo("photo-1600585154084-4e5fe7c39198", "Living Room", "Grand formal reception with travertine floors"),
+        _unsplash_photo("photo-1600607687920-4e2a09cf159d", "Living Room", "Garden-facing sitting room"),
+        _unsplash_photo("photo-1617806118233-18e1de247200", "Dining Area", "Formal diplomatic dining room"),
+        _unsplash_photo("photo-1556911220-bff31c812dba", "Kitchen", "Commercial-grade catering and family kitchen"),
+        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Primary wing bedroom overlooking manicured lawns"),
+        _unsplash_photo("photo-1600573472550-8090b5e0745e", "Pool & Outdoor", "Outdoor pavilion and shaded terrace"),
     ],
     "commercial": [
-        "https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1497366811353-6870744d04b2?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1497215842964-222b430dc094?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1504384308090-c894fdcc538d?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1486406146926-c627a92ad1ab", "Exterior", "Grade-A curtain-wall corporate tower on Adeola Odeku"),
+        _unsplash_photo("photo-1497366216548-37526070297c", "Workspace", "Open-plan raised-floor executive workspace"),
+        _unsplash_photo("photo-1497366811353-6870744d04b2", "Workspace", "Acoustic collaboration zones with natural daylight"),
+        _unsplash_photo("photo-1497215842964-222b430dc094", "Workspace", "Private executive offices"),
+        _unsplash_photo("photo-1504384308090-c894fdcc538d", "Conference Room", "Boardroom and client presentation suite"),
     ],
     "land_plot": [
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1400&q=80",
-        "https://images.unsplash.com/photo-1513584684374-8bab748fbf90?auto=format&fit=crop&w=1200&q=80",
-        "https://images.unsplash.com/photo-1449844908441-8829872d2607?auto=format&fit=crop&w=1200&q=80",
+        _unsplash_photo("photo-1500382017468-9049fed747ef", "Exterior", "Cleared dry corner plot with dual road frontage"),
+        _unsplash_photo("photo-1513584684374-8bab748fbf90", "Exterior", "Surrounding residential streetscape"),
+        _unsplash_photo("photo-1449844908441-8829872d2607", "Site & Surroundings", "Neighborhood access corridor and drainage"),
     ],
 }
+
+ARCHITECTURAL_PHOTOS = {
+    key: [photo["url"] for photo in photos]
+    for key, photos in ARCHITECTURAL_GALLERIES.items()
+}
+
+SEEDED_PROPERTY_GALLERY_MAP = {
+    "prop-ikoyi-1": "ikoyi_villa",
+    "prop-banana-2": "banana_penthouse",
+    "prop-lekki-3": "lekki_duplex",
+    "prop-vi-4": "vi_shortlet",
+    "prop-maitama-5": "maitama_villa",
+    "prop-guzape-6": "lekki_duplex",
+    "prop-vi-comm-7": "commercial",
+    "prop-land-8": "land_plot",
+    "prop-review-9": "ikoyi_villa",
+    "prop-changes-10": "maitama_villa",
+    "prop-draft-11": "lekki_duplex",
+    "prop-sold-12": "lekki_duplex",
+    "prop-rented-13": "vi_shortlet",
+}
+
+
+def _backfill_seeded_galleries(session: Session) -> None:
+    """Upgrade existing seeded properties in local SQLite DBs with room-sectioned galleries."""
+    changed = False
+    for prop_id, gallery_key in SEEDED_PROPERTY_GALLERY_MAP.items():
+        prop = session.get(Property, prop_id)
+        if not prop:
+            continue
+        if not prop.gallery:
+            gallery = ARCHITECTURAL_GALLERIES[gallery_key]
+            if prop_id == "prop-draft-11":
+                gallery = gallery[:4]
+            prop.gallery = gallery
+            prop.images = [p["url"] for p in gallery]
+            session.add(prop)
+            changed = True
+    if changed:
+        session.commit()
 
 
 def seed_data(session: Session) -> None:
     from .services.nigeria_dataset import seed_locations_if_needed
 
     seed_locations_if_needed(session)
+    _backfill_seeded_galleries(session)
     if session.exec(select(User)).first():
         return
 
@@ -191,6 +258,7 @@ def seed_data(session: Session) -> None:
             furnishing="semi_furnished",
             amenities=["24/7 Power Supply", "Swimming Pool", "Smart Home Automation", "Cinema Room", "Boys' Quarters (BQ)", "CCTV Surveillance"],
             images=ARCHITECTURAL_PHOTOS["ikoyi_villa"],
+            gallery=ARCHITECTURAL_GALLERIES["ikoyi_villa"],
             title_document_type="c_of_o",
             title_document_url="https://urbanova.ng/docs/sample-c-of-o.pdf",
             title_verified=True,
@@ -232,6 +300,7 @@ def seed_data(session: Session) -> None:
             furnishing="furnished",
             amenities=["Elevator", "24/7 Power Supply", "Swimming Pool", "Gym & Wellness", "Rooftop Terrace", "Gated Estate Security"],
             images=ARCHITECTURAL_PHOTOS["banana_penthouse"],
+            gallery=ARCHITECTURAL_GALLERIES["banana_penthouse"],
             title_document_type="governors_consent",
             title_document_url="https://urbanova.ng/docs/sample-consent.pdf",
             title_verified=True,
@@ -273,6 +342,7 @@ def seed_data(session: Session) -> None:
             furnishing="unfurnished",
             amenities=["Solar Inverter Hybrid", "Fitted Kitchen", "Water Treatment Plant", "Interlocked Access Road", "Boys' Quarters (BQ)"],
             images=ARCHITECTURAL_PHOTOS["lekki_duplex"],
+            gallery=ARCHITECTURAL_GALLERIES["lekki_duplex"],
             title_document_type="governors_consent",
             title_verified=True,
             created_by_id="u-agent-1",
@@ -313,6 +383,7 @@ def seed_data(session: Session) -> None:
             furnishing="furnished",
             amenities=["24/7 Power Supply", "Fibre Internet Ready", "Gym & Wellness", "Gated Estate Security", "Fitted Kitchen"],
             images=ARCHITECTURAL_PHOTOS["vi_shortlet"],
+            gallery=ARCHITECTURAL_GALLERIES["vi_shortlet"],
             title_document_type="c_of_o",
             title_verified=True,
             created_by_id="u-agent-1",
@@ -353,6 +424,7 @@ def seed_data(session: Session) -> None:
             furnishing="semi_furnished",
             amenities=["24/7 Power Supply", "Gated Estate Security", "CCTV Surveillance", "Boys' Quarters (BQ)", "Ample Parking"],
             images=ARCHITECTURAL_PHOTOS["maitama_villa"],
+            gallery=ARCHITECTURAL_GALLERIES["maitama_villa"],
             title_document_type="c_of_o",
             title_verified=True,
             created_by_id="u-landlord-2",
@@ -393,6 +465,7 @@ def seed_data(session: Session) -> None:
             furnishing="unfurnished",
             amenities=["Smart Home Automation", "Solar Inverter Hybrid", "Gated Estate Security", "Interlocked Access Road"],
             images=ARCHITECTURAL_PHOTOS["lekki_duplex"],
+            gallery=ARCHITECTURAL_GALLERIES["lekki_duplex"],
             title_document_type="c_of_o",
             title_verified=True,
             created_by_id="u-agent-2",
@@ -433,6 +506,7 @@ def seed_data(session: Session) -> None:
             furnishing="semi_furnished",
             amenities=["Elevator", "24/7 Power Supply", "Fibre Internet Ready", "CCTV Surveillance", "Ample Parking"],
             images=ARCHITECTURAL_PHOTOS["commercial"],
+            gallery=ARCHITECTURAL_GALLERIES["commercial"],
             title_document_type="governors_consent",
             title_verified=True,
             created_by_id="u-landlord-1",
@@ -473,6 +547,7 @@ def seed_data(session: Session) -> None:
             furnishing="unfurnished",
             amenities=["Interlocked Access Road", "Gated Estate Security"],
             images=ARCHITECTURAL_PHOTOS["land_plot"],
+            gallery=ARCHITECTURAL_GALLERIES["land_plot"],
             title_document_type="governors_consent",
             title_verified=True,
             created_by_id="u-agent-1",
@@ -514,6 +589,7 @@ def seed_data(session: Session) -> None:
             furnishing="unfurnished",
             amenities=["Solar Inverter Hybrid", "Fitted Kitchen", "Boys' Quarters (BQ)", "Water Treatment Plant"],
             images=ARCHITECTURAL_PHOTOS["ikoyi_villa"],
+            gallery=ARCHITECTURAL_GALLERIES["ikoyi_villa"],
             title_document_type="c_of_o",
             title_document_url="https://urbanova.ng/docs/ikeja-gra-cofo.pdf",
             title_verified=False,
@@ -552,6 +628,7 @@ def seed_data(session: Session) -> None:
             furnishing="semi_furnished",
             amenities=["24/7 Power Supply", "Gated Estate Security", "Ample Parking"],
             images=ARCHITECTURAL_PHOTOS["maitama_villa"],
+            gallery=ARCHITECTURAL_GALLERIES["maitama_villa"],
             title_document_type="deed_of_assignment",
             title_verified=False,
             created_by_id="u-agent-2",
@@ -591,7 +668,8 @@ def seed_data(session: Session) -> None:
             area_sqm=520,
             furnishing="unfurnished",
             amenities=["Solar Inverter Hybrid", "Water Treatment Plant", "Ample Parking"],
-            images=ARCHITECTURAL_PHOTOS["lekki_duplex"][:2],
+            images=ARCHITECTURAL_PHOTOS["lekki_duplex"][:4],
+            gallery=ARCHITECTURAL_GALLERIES["lekki_duplex"][:4],
             title_document_type="c_of_o",
             title_verified=False,
             created_by_id="u-landlord-1",
@@ -628,6 +706,7 @@ def seed_data(session: Session) -> None:
             furnishing="semi_furnished",
             amenities=["24/7 Power Supply", "Gated Estate Security", "Fitted Kitchen"],
             images=ARCHITECTURAL_PHOTOS["lekki_duplex"],
+            gallery=ARCHITECTURAL_GALLERIES["lekki_duplex"],
             title_document_type="governors_consent",
             title_verified=True,
             created_by_id="u-agent-1",
@@ -666,6 +745,7 @@ def seed_data(session: Session) -> None:
             furnishing="furnished",
             amenities=["24/7 Power Supply", "Fibre Internet Ready", "Fitted Kitchen"],
             images=ARCHITECTURAL_PHOTOS["vi_shortlet"],
+            gallery=ARCHITECTURAL_GALLERIES["vi_shortlet"],
             title_document_type="c_of_o",
             title_verified=True,
             created_by_id="u-agent-2",

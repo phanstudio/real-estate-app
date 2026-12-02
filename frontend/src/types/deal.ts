@@ -12,6 +12,7 @@ export interface PropertyTiny {
   price_ngn: number;
   status: string;
   cover_image?: string | null;
+  cover_thumbnail?: string | null;
 }
 
 export type OfferStatus =

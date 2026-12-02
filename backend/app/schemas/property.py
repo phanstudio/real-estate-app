@@ -6,6 +6,13 @@ from sqlmodel import SQLModel
 from .auth import UserSummary
 
 
+class PropertyPhoto(SQLModel):
+    url: str
+    thumbnail_url: Optional[str] = None
+    section: str = "Other"
+    caption: str = ""
+
+
 class PropertyCreate(SQLModel):
     title: str
     summary: str = ""
@@ -31,6 +38,7 @@ class PropertyCreate(SQLModel):
     furnishing: Literal["unfurnished", "semi_furnished", "furnished"] = "unfurnished"
     amenities: List[str] = []
     images: List[str] = []
+    gallery: Optional[List[PropertyPhoto]] = None
     title_document_type: str = "c_of_o"
     title_document_url: Optional[str] = None
     landlord_id: Optional[str] = None
@@ -63,6 +71,7 @@ class PropertyUpdate(SQLModel):
     furnishing: Optional[Literal["unfurnished", "semi_furnished", "furnished"]] = None
     amenities: Optional[List[str]] = None
     images: Optional[List[str]] = None
+    gallery: Optional[List[PropertyPhoto]] = None
     title_document_type: Optional[str] = None
     title_document_url: Optional[str] = None
     landlord_id: Optional[str] = None
@@ -118,6 +127,8 @@ class PropertyRead(SQLModel):
     furnishing: str
     amenities: List[str]
     images: List[str]
+    gallery: List[PropertyPhoto] = []
+    cover_thumbnail: Optional[str] = None
     title_document_type: str
     title_document_url: Optional[str] = None
     title_verified: bool

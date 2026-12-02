@@ -8,6 +8,7 @@ import {
   type ComboboxOption,
 } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
+import { normalizePropertyGallery } from "../../lib/media";
 import type { FurnishingType, PropertyPayload } from "../../types";
 
 interface PropertySpecsMediaSectionProps {
@@ -93,9 +94,17 @@ export function PropertySpecsMediaSection({ form, onUpdate }: PropertySpecsMedia
 
         <div>
           <span className="mb-2 block text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-            Architectural Photography
+            Architectural Photography & Room Tour Sections
           </span>
-          <MediaUploader images={form.images} onChange={(images) => onUpdate({ images })} />
+          <MediaUploader
+            gallery={normalizePropertyGallery(form.gallery, form.images)}
+            onChange={(gallery) =>
+              onUpdate({
+                gallery,
+                images: gallery.map((photo) => photo.url),
+              })
+            }
+          />
         </div>
       </div>
     </GlassBentoCard>

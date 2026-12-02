@@ -30,6 +30,17 @@ from .services.nigeria_dataset import seed_locations_if_needed
 settings = get_settings()
 
 
+class CachedStaticFiles(StaticFiles):
+    """StaticFiles with long-lived immutable cache headers for CDN-ready media delivery."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+            response.headers["Vary"] = "Accept-Encoding"
+        return response
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     Path(settings.uploads_dir).mkdir(parents=True, exist_ok=True)
@@ -56,7 +67,7 @@ app.add_middleware(
 )
 
 Path(settings.uploads_dir).mkdir(parents=True, exist_ok=True)
-app.mount("/uploads", StaticFiles(directory=settings.uploads_dir), name="uploads")
+app.mount("/uploads", CachedStaticFiles(directory=settings.uploads_dir), name="uploads")
 
 app.include_router(auth.router)
 app.include_router(locations.router)

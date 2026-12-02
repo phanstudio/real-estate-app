@@ -43,6 +43,9 @@ def _sync_sqlite_missing_columns() -> None:
             ("priority_rebook_of_id", "VARCHAR"),
             ("follow_up_prompted", "BOOLEAN NOT NULL DEFAULT 0"),
         ],
+        "property": [
+            ("gallery", "JSON"),
+        ],
     }
     with engine.begin() as conn:
         for table_name, cols in additions.items():

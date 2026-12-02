@@ -75,13 +75,6 @@ export function LoginPage() {
           </div>
         </div>
 
-        {continuationCopy && (
-          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 text-xs text-emerald-950">
-            <Sparkles size={14} className="mt-0.5 shrink-0 text-emerald-700" />
-            <span>{continuationCopy}</span>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <label className="block space-y-1.5">
             <span className="text-xs font-medium text-ink">Email address</span>

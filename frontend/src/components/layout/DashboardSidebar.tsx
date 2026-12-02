@@ -58,65 +58,63 @@ export function DashboardSidebar() {
   const { user, hasPermission, logout } = useAuth();
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-black/[0.08] bg-white/75 p-5 backdrop-blur-xl lg:flex">
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white">
-              <Building2 size={18} />
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 self-start flex-col border-r border-black/[0.08] bg-white/75 backdrop-blur-xl lg:flex">
+      <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-4">
+        <Link to="/" className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white">
+            <Building2 size={18} />
+          </span>
+          <div className="leading-none">
+            <span className="font-display text-sm font-bold tracking-tight text-ink">
+              URBANOVA
             </span>
-            <div className="leading-none">
-              <span className="font-display text-sm font-bold tracking-tight text-ink">
-                URBANOVA
-              </span>
-              <span className="block text-[10px] uppercase tracking-[0.16em] text-ink-faint">
-                {user?.role ?? "Workspace"}
-              </span>
-            </div>
-          </Link>
-        </div>
-
-        <nav className="space-y-5">
-          {NAV_SECTIONS.map((section) => {
-            const visible = section.items.filter(
-              (item) => !item.permission || hasPermission(item.permission),
-            );
-            if (visible.length === 0) return null;
-            return (
-              <div key={section.heading}>
-                <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
-                  {section.heading}
-                </p>
-                <div className="space-y-1">
-                  {visible.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <NavLink
-                        key={item.to}
-                        to={item.to}
-                        end={item.end}
-                        className={({ isActive }) =>
-                          cn(
-                            "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
-                            isActive
-                              ? "bg-ink font-medium text-white shadow-sm"
-                              : "text-ink-muted hover:bg-black/5 hover:text-ink",
-                          )
-                        }
-                      >
-                        <Icon size={16} />
-                        <span>{item.label}</span>
-                      </NavLink>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
-        </nav>
+            <span className="block text-[10px] uppercase tracking-[0.16em] text-ink-faint">
+              {user?.role ?? "Workspace"}
+            </span>
+          </div>
+        </Link>
       </div>
 
-      <div className="space-y-2 border-t border-black/[0.08] pt-4">
+      <nav className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-2">
+        {NAV_SECTIONS.map((section) => {
+          const visible = section.items.filter(
+            (item) => !item.permission || hasPermission(item.permission),
+          );
+          if (visible.length === 0) return null;
+          return (
+            <div key={section.heading}>
+              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
+                {section.heading}
+              </p>
+              <div className="space-y-1">
+                {visible.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      end={item.end}
+                      className={({ isActive }) =>
+                        cn(
+                          "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
+                          isActive
+                            ? "bg-ink font-medium text-white shadow-sm"
+                            : "text-ink-muted hover:bg-black/5 hover:text-ink",
+                        )
+                      }
+                    >
+                      <Icon size={16} />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </nav>
+
+      <div className="shrink-0 space-y-2 border-t border-black/[0.08] px-5 pt-4 pb-5">
         <Link
           to="/properties"
           className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-ink-muted hover:bg-black/5 hover:text-ink"

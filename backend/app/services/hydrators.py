@@ -1,4 +1,4 @@
-from typing import Dict, Iterable, Optional, Set
+from typing import Dict, Iterable, List, Optional, Set
 
 from sqlmodel import Session, select
 
@@ -8,8 +8,41 @@ from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
 from ..schemas.auth import UserSummary
 from ..schemas.deal import InspectionRead, OfferRead, PropertyTiny, TransactionRead
-from ..schemas.property import PropertyDetailRead, PropertyRead, PropertyReviewLogRead
+from ..schemas.property import PropertyDetailRead, PropertyPhoto, PropertyRead, PropertyReviewLogRead
 from .nigeria_locations import AREA_COORDINATES
+
+
+def _resolve_gallery(prop: Property) -> List[PropertyPhoto]:
+    if prop.gallery:
+        photos: List[PropertyPhoto] = []
+        for item in prop.gallery:
+            url = str(item.get("url") or "").strip()
+            if not url:
+                continue
+            thumb = str(item.get("thumbnail_url") or "").strip() or url
+            section = str(item.get("section") or "Other").strip() or "Other"
+            caption = str(item.get("caption") or "").strip()
+            photos.append(
+                PropertyPhoto(
+                    url=url,
+                    thumbnail_url=thumb,
+                    section=section,
+                    caption=caption,
+                )
+            )
+        if photos:
+            return photos
+
+    return [
+        PropertyPhoto(
+            url=url,
+            thumbnail_url=url,
+            section="Exterior" if idx == 0 else "Interior",
+            caption="",
+        )
+        for idx, url in enumerate(prop.images or [])
+        if url
+    ]
 
 
 def to_user_summary(user: Optional[User]) -> Optional[UserSummary]:
@@ -30,6 +63,12 @@ def to_user_summary(user: Optional[User]) -> Optional[UserSummary]:
 def to_property_tiny(prop: Optional[Property]) -> Optional[PropertyTiny]:
     if not prop:
         return None
+    cover_image = prop.images[0] if prop.images else None
+    cover_thumbnail = cover_image
+    if prop.gallery:
+        first = prop.gallery[0]
+        cover_image = first.get("url") or cover_image
+        cover_thumbnail = first.get("thumbnail_url") or cover_image
     return PropertyTiny(
         id=prop.id,
         slug=prop.slug,
@@ -41,7 +80,8 @@ def to_property_tiny(prop: Optional[Property]) -> Optional[PropertyTiny]:
         area=prop.area,
         price_ngn=prop.price_ngn,
         status=prop.status,
-        cover_image=prop.images[0] if prop.images else None,
+        cover_image=cover_image,
+        cover_thumbnail=cover_thumbnail,
     )
 
 
@@ -77,6 +117,9 @@ def build_property_read(
     lng = prop.longitude
     if (lat is None or lng is None) and prop.area in AREA_COORDINATES:
         lat, lng = AREA_COORDINATES[prop.area]
+    gallery = _resolve_gallery(prop)
+    images = [p.url for p in gallery] if gallery else (prop.images or [])
+    cover_thumbnail = gallery[0].thumbnail_url or gallery[0].url if gallery else None
     return PropertyRead(
         id=prop.id,
         slug=prop.slug,
@@ -106,7 +149,9 @@ def build_property_read(
         area_sqm=prop.area_sqm,
         furnishing=prop.furnishing,
         amenities=prop.amenities or [],
-        images=prop.images or [],
+        images=images,
+        gallery=gallery,
+        cover_thumbnail=cover_thumbnail,
         title_document_type=prop.title_document_type,
         title_document_url=prop.title_document_url,
         title_verified=prop.title_verified,

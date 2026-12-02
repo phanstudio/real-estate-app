@@ -22,11 +22,13 @@ import {
   PropertyCard,
   WhereYoullBeSection,
   getCertificateLabel,
+  type GalleryViewMode,
 } from "../../features/marketplace";
 import { ReviewModal } from "../../features/reviews/ReviewModal";
 import { inquiriesApi, propertiesApi, reviewsApi, type ReviewSummary } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { cn, listingTypeLabel } from "../../lib/format";
+import { normalizePropertyGallery } from "../../lib/media";
 import { consumePendingAction, setPendingAction } from "../../lib/pending-action";
 import type { Property, PropertyDetail } from "../../types";
 
@@ -41,7 +43,9 @@ export function PropertyDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [similar, setSimilar] = useState<Property[]>([]);
   const [saved, setSaved] = useState(false);
-  const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
+  const [galleryOpen, setGalleryOpen] = useState(false);
+  const [galleryMode, setGalleryMode] = useState<GalleryViewMode>("tour");
+  const [galleryIdx, setGalleryIdx] = useState(0);
   const [offerOpen, setOfferOpen] = useState(false);
   const [inspectOpen, setInspectOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -169,12 +173,16 @@ export function PropertyDetailPage() {
           <div className="skeleton-shimmer h-9 w-2/3 max-w-xl rounded-2xl" />
           <div className="skeleton-shimmer h-4 w-56 rounded-lg" />
         </div>
-        <div className="grid gap-3 md:grid-cols-4 md:grid-rows-2 md:h-[420px]">
-          <div className="skeleton-shimmer h-64 rounded-3xl md:col-span-2 md:row-span-2 md:h-full" />
-          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
-          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
-          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
-          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
+        <div className="grid gap-2.5 md:h-[460px] md:grid-cols-[2fr_1fr_1fr] lg:h-[520px]">
+          <div className="skeleton-shimmer h-64 rounded-xl md:h-full" />
+          <div className="hidden grid-rows-2 gap-2.5 md:grid">
+            <div className="skeleton-shimmer rounded-xl" />
+            <div className="skeleton-shimmer rounded-xl" />
+          </div>
+          <div className="hidden flex-col gap-2.5 md:flex">
+            <div className="skeleton-shimmer flex-1 rounded-xl" />
+            <div className="skeleton-shimmer h-12 rounded-xl" />
+          </div>
         </div>
         <div className="mt-8 grid gap-10 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-8">
@@ -230,6 +238,8 @@ export function PropertyDetailPage() {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+
+  const galleryPhotos = normalizePropertyGallery(property.gallery, property.images);
 
   const showAreaSqm =
     property.area_sqm > 0 && AREA_SQM_LISTING_TYPES.has(property.listing_type);
@@ -372,8 +382,16 @@ export function PropertyDetailPage() {
 
       <PropertyBentoGallery
         title={property.title}
-        images={property.images}
-        onOpenLightbox={(i = 0) => setLightboxIdx(i)}
+        photos={galleryPhotos}
+        onOpenTour={() => {
+          setGalleryMode("tour");
+          setGalleryOpen(true);
+        }}
+        onOpenPhoto={(i) => {
+          setGalleryIdx(i);
+          setGalleryMode("lightbox");
+          setGalleryOpen(true);
+        }}
       />
 
       <div className="mt-8 grid gap-10 lg:grid-cols-12">
@@ -587,11 +605,14 @@ export function PropertyDetailPage() {
       )}
 
       <PhotoLightboxModal
-        open={lightboxIdx !== null}
-        images={property.images}
-        index={lightboxIdx ?? 0}
-        onIndexChange={setLightboxIdx}
-        onClose={() => setLightboxIdx(null)}
+        open={galleryOpen}
+        mode={galleryMode}
+        title={property.title}
+        photos={galleryPhotos}
+        index={galleryIdx}
+        onModeChange={setGalleryMode}
+        onIndexChange={setGalleryIdx}
+        onClose={() => setGalleryOpen(false)}
       />
       <CertificatesModal
         open={certsOpen}

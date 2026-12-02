@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { Bath, BedDouble, Building2, Heart, MapPin, Maximize2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { resolveMediaUrl } from "../../lib/api";
 import { cn, formatNaira, listingTypeLabel } from "../../lib/format";
+import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
 import { NairaPrice, StatusPill } from "../../components/ui";
 import { getCertificateLabel } from "./CertificatesModal";
@@ -15,7 +15,7 @@ interface PropertyCardProps {
 }
 
 export function PropertyCard({ property, onToggleSave }: PropertyCardProps) {
-  const cover = resolveMediaUrl(property.images[0]);
+  const cover = getPropertyCoverThumb(property);
   const [imgFailed, setImgFailed] = useState(false);
   const showAreaSqm =
     property.area_sqm > 0 && AREA_SQM_LISTING_TYPES.has(property.listing_type);

@@ -1,10 +1,13 @@
+import io
 from pathlib import Path
 import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
+from PIL import Image
 from sqlmodel import SQLModel, Session, create_engine
 
+from app.config import get_settings
 from app.database import get_session
 from app.main import app
 from app.seed import DEMO_PASSWORD, seed_data
@@ -228,13 +231,131 @@ class RealEstatePlatformTests(unittest.TestCase):
 
     def test_file_upload_endpoint(self) -> None:
         agent_headers = {"Authorization": f"Bearer {self._login('agent@urbanova.ng')['token']}"}
+
+        buf = io.BytesIO()
+        Image.new("RGB", (2400, 1600), color=(36, 92, 120)).save(buf, format="PNG")
         res = self.client.post(
             "/api/uploads",
             headers=agent_headers,
-            files={"file": ("sample.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+            files={"file": ("sample.png", buf.getvalue(), "image/png")},
         )
         self.assertEqual(res.status_code, 200)
-        self.assertTrue(res.json()["url"].startswith("/uploads/"))
+        body = res.json()
+        uploads_dir = Path(get_settings().uploads_dir)
+        self.addCleanup(
+            lambda: (uploads_dir / Path(body["url"]).name).unlink(missing_ok=True)
+        )
+        self.addCleanup(
+            lambda: (uploads_dir / Path(body["thumbnail_url"]).name).unlink(missing_ok=True)
+        )
+        self.assertTrue(body["url"].startswith("/uploads/"))
+        self.assertTrue(body["url"].endswith("_main.webp"))
+        self.assertTrue(body["thumbnail_url"].startswith("/uploads/"))
+        self.assertTrue(body["thumbnail_url"].endswith("_thumb.webp"))
+        self.assertEqual(body["format"], "webp")
+        self.assertEqual(body["content_type"], "image/webp")
+        self.assertLessEqual(body["width"], 1920)
+        self.assertLessEqual(body["height"], 1440)
+        self.assertLessEqual(body["thumb_width"], 640)
+        self.assertLessEqual(body["thumb_height"], 480)
+
+        main_res = self.client.get(body["url"])
+        self.assertEqual(main_res.status_code, 200)
+        self.assertIn("immutable", main_res.headers.get("cache-control", ""))
+        self.assertIn("max-age=31536000", main_res.headers.get("cache-control", ""))
+        with Image.open(io.BytesIO(main_res.content)) as main_img:
+            self.assertEqual(main_img.format, "WEBP")
+
+        thumb_res = self.client.get(body["thumbnail_url"])
+        self.assertEqual(thumb_res.status_code, 200)
+        with Image.open(io.BytesIO(thumb_res.content)) as thumb_img:
+            self.assertEqual(thumb_img.format, "WEBP")
+
+    def test_corrupt_image_and_pdf_upload(self) -> None:
+        agent_headers = {"Authorization": f"Bearer {self._login('agent@urbanova.ng')['token']}"}
+
+        bad_res = self.client.post(
+            "/api/uploads",
+            headers=agent_headers,
+            files={"file": ("broken.png", b"\x89PNG\r\n\x1a\nfake", "image/png")},
+        )
+        self.assertEqual(bad_res.status_code, 400)
+
+        pdf_res = self.client.post(
+            "/api/uploads",
+            headers=agent_headers,
+            files={"file": ("deed.pdf", b"%PDF-1.4\n%test\n", "application/pdf")},
+        )
+        self.assertEqual(pdf_res.status_code, 200)
+        pdf_body = pdf_res.json()
+        uploads_dir = Path(get_settings().uploads_dir)
+        self.addCleanup(
+            lambda: (uploads_dir / Path(pdf_body["url"]).name).unlink(missing_ok=True)
+        )
+        self.assertTrue(pdf_body["url"].endswith(".pdf"))
+        self.assertIsNone(pdf_body["thumbnail_url"])
+        self.assertEqual(pdf_body["format"], "pdf")
+
+    def test_property_sectioned_gallery_sync(self) -> None:
+        agent_headers = {"Authorization": f"Bearer {self._login('agent@urbanova.ng')['token']}"}
+        create_res = self.client.post(
+            "/api/properties",
+            headers=agent_headers,
+            json={
+                "title": "Sectioned Gallery Test Villa",
+                "summary": "Testing Airbnb room sections",
+                "description": "Full architectural room gallery test.",
+                "listing_type": "buy",
+                "property_type": "villa",
+                "price_ngn": 250000000,
+                "state": "Lagos",
+                "city": "Lagos Island & Eti-Osa",
+                "area": "Ikoyi",
+                "gallery": [
+                    {
+                        "url": "/uploads/test1_main.webp",
+                        "thumbnail_url": "/uploads/test1_thumb.webp",
+                        "section": "Living Room",
+                        "caption": "Double-height salon",
+                    },
+                    {
+                        "url": "/uploads/test2_main.webp",
+                        "thumbnail_url": "/uploads/test2_thumb.webp",
+                        "section": "Kitchen",
+                        "caption": "Chef island",
+                    },
+                ],
+            },
+        )
+        self.assertEqual(create_res.status_code, 201)
+        created = create_res.json()
+        self.assertEqual(
+            created["images"],
+            ["/uploads/test1_main.webp", "/uploads/test2_main.webp"],
+        )
+        self.assertEqual(created["cover_thumbnail"], "/uploads/test1_thumb.webp")
+        self.assertEqual(created["gallery"][0]["section"], "Living Room")
+        self.assertEqual(created["gallery"][1]["section"], "Kitchen")
+
+        patch_res = self.client.patch(
+            f"/api/properties/{created['id']}",
+            headers=agent_headers,
+            json={
+                "gallery": [
+                    {
+                        "url": "/uploads/test2_main.webp",
+                        "thumbnail_url": "/uploads/test2_thumb.webp",
+                        "section": "Kitchen",
+                        "caption": "Updated cover",
+                    }
+                ]
+            },
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        patched = patch_res.json()
+        self.assertEqual(patched["images"], ["/uploads/test2_main.webp"])
+        self.assertEqual(patched["cover_thumbnail"], "/uploads/test2_thumb.webp")
+        self.assertEqual(patched["gallery"][0]["caption"], "Updated cover")
 
 
 if __name__ == "__main__":

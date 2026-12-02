@@ -1,4 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8001";
+const CDN_BASE = import.meta.env.VITE_CDN_URL ?? API_BASE;
 const TOKEN_KEY = "urbanova.token";
 
 export function getToken(): string | null {
@@ -23,14 +24,15 @@ export function resolveMediaUrl(url?: string | null): string {
   if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
     return url;
   }
-  return `${API_BASE}${url.startsWith("/") ? url : `/${url}`}`;
+  const base = url.startsWith("/uploads/") ? CDN_BASE : API_BASE;
+  return `${base}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getToken();
   const isFormData = init?.body instanceof FormData;
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), 12000);
+  const timer = window.setTimeout(() => controller.abort(), isFormData ? 30000 : 12000);
   let res: Response;
   try {
     res = await fetch(`${API_BASE}${path}`, {

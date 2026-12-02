@@ -48,11 +48,25 @@ export const inquiriesApi = {
   },
 };
 
+export interface UploadResponse {
+  url: string;
+  thumbnail_url?: string | null;
+  filename: string;
+  content_type: string;
+  format?: string;
+  width?: number;
+  height?: number;
+  thumb_width?: number;
+  thumb_height?: number;
+  size_bytes?: number;
+  thumb_size_bytes?: number;
+}
+
 export const uploadsApi = {
   uploadFile: (file: File) => {
     const form = new FormData();
     form.append("file", file);
-    return apiRequest<{ url: string; filename: string; content_type: string }>("/api/uploads", {
+    return apiRequest<UploadResponse>("/api/uploads", {
       method: "POST",
       body: form,
     });

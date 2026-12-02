@@ -18,6 +18,7 @@ class PropertyTiny(SQLModel):
     price_ngn: int
     status: str
     cover_image: Optional[str] = None
+    cover_thumbnail: Optional[str] = None
 
 
 class OfferCreate(SQLModel):

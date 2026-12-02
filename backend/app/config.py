@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./realestate.db"
     echo_sql: bool = False
     uploads_dir: str = str(Path(__file__).resolve().parent.parent / "uploads")
+    cdn_base_url: Optional[str] = None
 
     cors_origins: List[str] = ["*"]
     cors_allow_credentials: bool = False

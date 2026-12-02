@@ -10,7 +10,8 @@ import {
   TitleBadge,
   type ComboboxOption,
 } from "../../components/ui";
-import { propertiesApi, resolveMediaUrl } from "../../lib/api";
+import { propertiesApi } from "../../lib/api";
+import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
 
 const STATUS_OPTIONS: ComboboxOption[] = [
@@ -77,8 +78,9 @@ export function StudioPropertiesPage() {
             <GlassBentoCard key={prop.id} className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div className="flex items-center gap-4">
                 <img
-                  src={resolveMediaUrl(prop.images[0])}
+                  src={getPropertyCoverThumb(prop)}
                   alt={prop.title}
+                  loading="lazy"
                   className="h-20 w-24 shrink-0 rounded-2xl bg-stone object-cover"
                 />
                 <div>

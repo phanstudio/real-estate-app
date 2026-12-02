@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import { resolveMediaUrl } from "../../lib/api";
 import { cn, formatNaira, listingTypeLabel } from "../../lib/format";
+import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
 
 interface FeaturedProjectsShowcaseProps {
@@ -79,8 +79,9 @@ export function FeaturedProjectsShowcase({ properties }: FeaturedProjectsShowcas
                 <div className="grid items-center gap-5 md:grid-cols-12">
                   <div className="md:col-span-3">
                     <img
-                      src={resolveMediaUrl(item.images[0])}
+                      src={getPropertyCoverThumb(item)}
                       alt={item.title}
+                      loading="lazy"
                       className={cn(
                         "w-full rounded-2xl object-cover transition-all",
                         isActive ? "h-44" : "h-20",

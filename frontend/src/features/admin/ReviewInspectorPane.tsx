@@ -3,6 +3,7 @@ import { CheckCircle2, ExternalLink, FileWarning, XCircle } from "lucide-react";
 import { FeeBreakdownCard, GlassBentoCard, StatusPill, TitleBadge } from "../../components/ui";
 import { propertiesApi, resolveMediaUrl } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
+import { getPhotoThumbUrl, normalizePropertyGallery } from "../../lib/media";
 import type { PropertyDetail } from "../../types";
 
 interface ReviewInspectorPaneProps {
@@ -60,14 +61,21 @@ export function ReviewInspectorPane({ property, onReviewed }: ReviewInspectorPan
 
       {property.images.length > 0 && (
         <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
-          {property.images.slice(0, 5).map((img, i) => (
-            <img
-              key={`${img}-${i}`}
-              src={resolveMediaUrl(img)}
-              alt={`Preview ${i + 1}`}
-              className="aspect-[4/3] w-full rounded-xl object-cover"
-            />
-          ))}
+          {normalizePropertyGallery(property.gallery, property.images)
+            .slice(0, 5)
+            .map((photo, i) => (
+              <div key={`${photo.url}-${i}`} className="relative overflow-hidden rounded-xl bg-stone">
+                <img
+                  src={getPhotoThumbUrl(photo)}
+                  alt={photo.caption || `Preview ${i + 1}`}
+                  loading="lazy"
+                  className="aspect-[4/3] w-full object-cover"
+                />
+                <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/70 px-2 py-0.5 text-[10px] font-medium text-white">
+                  {photo.section}
+                </span>
+              </div>
+            ))}
         </div>
       )}
 

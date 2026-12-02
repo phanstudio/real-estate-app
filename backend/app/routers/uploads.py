@@ -6,11 +6,12 @@ from ..config import get_settings
 from ..models.user import User
 from ..rbac import get_current_user
 from ..security import new_id
+from ..services.image_processor import IMAGE_EXTENSIONS, process_uploaded_image
 
 router = APIRouter(prefix="/api/uploads", tags=["uploads"])
 settings = get_settings()
 
-ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".pdf"}
+ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | {".pdf"}
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 
 
@@ -32,12 +33,28 @@ async def upload_file(
 
     upload_dir = Path(settings.uploads_dir)
     upload_dir.mkdir(parents=True, exist_ok=True)
-    safe_name = f"{new_id()}{ext}"
-    target_path = upload_dir / safe_name
-    target_path.write_bytes(content)
+    file_id = new_id()
 
+    if ext == ".pdf":
+        safe_name = f"{file_id}.pdf"
+        target_path = upload_dir / safe_name
+        target_path.write_bytes(content)
+        return {
+            "url": f"/uploads/{safe_name}",
+            "thumbnail_url": None,
+            "filename": file.filename or safe_name,
+            "content_type": file.content_type or "application/pdf",
+            "format": "pdf",
+            "size_bytes": len(content),
+        }
+
+    try:
+        processed = process_uploaded_image(content, upload_dir, file_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    stem = Path(file.filename or file_id).stem or file_id
     return {
-        "url": f"/uploads/{safe_name}",
-        "filename": file.filename or safe_name,
-        "content_type": file.content_type or "application/octet-stream",
+        **processed,
+        "filename": f"{stem}.webp",
     }

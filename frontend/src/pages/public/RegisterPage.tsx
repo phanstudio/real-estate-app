@@ -13,25 +13,25 @@ const ROLE_CARDS: {
   subtitle: string;
   icon: typeof Home;
 }[] = [
-  {
-    key: "customer",
-    title: "Buyer / Tenant",
-    subtitle: "Save homes, book viewings & make offers",
-    icon: Home,
-  },
-  {
-    key: "agent",
-    title: "Agent",
-    subtitle: "List client properties & manage deals",
-    icon: Briefcase,
-  },
-  {
-    key: "landlord",
-    title: "Landlord",
-    subtitle: "Publish owned assets & track closings",
-    icon: KeyRound,
-  },
-];
+    {
+      key: "customer",
+      title: "Buyer / Tenant",
+      subtitle: "Save homes, book viewings & make offers",
+      icon: Home,
+    },
+    {
+      key: "agent",
+      title: "Agent",
+      subtitle: "List client properties & manage deals",
+      icon: Briefcase,
+    },
+    {
+      key: "landlord",
+      title: "Landlord",
+      subtitle: "Publish owned assets & track closings",
+      icon: KeyRound,
+    },
+  ];
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -86,15 +86,6 @@ export function RegisterPage() {
             </p>
           </div>
         </div>
-
-        {from && (
-          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 text-xs text-emerald-950">
-            <Sparkles size={14} className="mt-0.5 shrink-0 text-emerald-700" />
-            <span>
-              Create your account and we&apos;ll return you straight to your property action.
-            </span>
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">

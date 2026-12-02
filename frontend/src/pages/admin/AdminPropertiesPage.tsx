@@ -9,7 +9,8 @@ import {
   TitleBadge,
   type ComboboxOption,
 } from "../../components/ui";
-import { propertiesApi, resolveMediaUrl } from "../../lib/api";
+import { propertiesApi } from "../../lib/api";
+import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
 
 const STATUS_OPTS: ComboboxOption[] = [
@@ -84,8 +85,9 @@ export function AdminPropertiesPage() {
                   <td className="px-5 py-3.5">
                     <div className="flex items-center gap-3">
                       <img
-                        src={resolveMediaUrl(p.images[0])}
+                        src={getPropertyCoverThumb(p)}
                         alt={p.title}
+                        loading="lazy"
                         className="h-11 w-14 rounded-xl bg-stone object-cover"
                       />
                       <div>

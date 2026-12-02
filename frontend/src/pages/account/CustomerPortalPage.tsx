@@ -19,12 +19,12 @@ import {
   inspectionsApi,
   offersApi,
   propertiesApi,
-  resolveMediaUrl,
   reviewsApi,
   transactionsApi,
   type ReviewPromptItem,
 } from "../../lib/api";
 import { formatDate, formatDateTime, formatNaira } from "../../lib/format";
+import { getPhotoThumbUrl, getPropertyCoverThumb } from "../../lib/media";
 import type {
   Inspection,
   Offer,
@@ -199,9 +199,9 @@ export function CustomerPortalPage() {
             </div>
           ) : (
             offers.map((offer) => {
-              const thumb = offer.property?.cover_image
-                ? resolveMediaUrl(offer.property.cover_image)
-                : "";
+              const thumb = getPhotoThumbUrl(
+                offer.property?.cover_thumbnail || offer.property?.cover_image,
+              );
               return (
                 <div
                   key={offer.id}
@@ -361,9 +361,7 @@ export function CustomerPortalPage() {
               </div>
             ) : (
               saved.map((item) => {
-                const cover = item.property.images?.[0]
-                  ? resolveMediaUrl(item.property.images[0])
-                  : "";
+                const cover = getPropertyCoverThumb(item.property);
                 return (
                   <div
                     key={item.id}

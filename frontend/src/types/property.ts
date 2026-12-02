@@ -13,6 +13,13 @@ export type PropertyStatus =
   | "sold"
   | "rented";
 
+export interface PropertyPhoto {
+  url: string;
+  thumbnail_url?: string | null;
+  section: string;
+  caption?: string;
+}
+
 export interface PropertyReviewLog {
   id: string;
   property_id: string;
@@ -55,6 +62,8 @@ export interface Property {
   furnishing: FurnishingType;
   amenities: string[];
   images: string[];
+  gallery?: PropertyPhoto[];
+  cover_thumbnail?: string | null;
   title_document_type: string;
   title_document_url?: string | null;
   title_verified: boolean;
@@ -177,6 +186,7 @@ export interface PropertyPayload {
   furnishing: FurnishingType;
   amenities: string[];
   images: string[];
+  gallery?: PropertyPhoto[];
   title_document_type: string;
   title_document_url?: string | null;
   landlord_id?: string | null;
