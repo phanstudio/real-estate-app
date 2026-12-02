@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowUpRight, MapPin, Sparkles } from "lucide-react";
+import { ArrowUpRight, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ActiveMarket, InferredLocation, Property } from "../../types";
 import { PropertyCard } from "./PropertyCard";

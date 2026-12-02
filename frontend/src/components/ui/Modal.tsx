@@ -23,31 +23,39 @@ export function Modal({
 }: ModalProps) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open, onClose]);
 
   if (!open) return null;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
         className={cn(
-          "max-h-[90vh] w-full overflow-y-auto rounded-3xl border border-black/10 bg-white p-6 shadow-2xl",
+          "max-h-[90vh] w-full overflow-y-auto rounded-3xl border border-black/8 bg-white p-6 shadow-(--shadow-floating)",
           maxWidthClass,
         )}
       >
-        <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
-            <h3 className="text-xl font-semibold text-ink">{title}</h3>
-            {subtitle && <p className="mt-0.5 text-sm text-ink-muted">{subtitle}</p>}
+        <div className="mb-5 flex items-start justify-between gap-4 border-b border-line/70 pb-4">
+          <div className="min-w-0">
+            <h3 className="font-display text-xl font-semibold tracking-tight text-ink">{title}</h3>
+            {subtitle && <p className="mt-1 truncate text-xs text-ink-muted">{subtitle}</p>}
           </div>
           <button
             type="button"

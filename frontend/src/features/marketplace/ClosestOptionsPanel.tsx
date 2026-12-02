@@ -85,31 +85,37 @@ export function ClosestOptionsPanel({
 
       {/* 4. Typical prices here (Price reality check) */}
       {bundle.typical_prices && (
-        <div className="rounded-3xl border border-line bg-white p-5">
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            <TrendingUp size={14} /> Typical Prices in {bundle.typical_prices.area}
+        <div className="surface-card rounded-3xl bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <TrendingUp size={15} className="text-ink-muted" />
+              <span>Typical Prices in {bundle.typical_prices.area}</span>
+            </div>
+            <span className="rounded-full bg-stone px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-ink-muted">
+              {bundle.typical_prices.sample_count} active{" "}
+              {bundle.typical_prices.listing_type ? `${bundle.typical_prices.listing_type} ` : ""}
+              listings
+            </span>
           </div>
           <p className="mt-1 text-xs text-ink-muted">
-            Based on {bundle.typical_prices.sample_count} published{" "}
-            {bundle.typical_prices.listing_type ? `${bundle.typical_prices.listing_type} ` : ""}
-            listings — helps reset budget expectations for this area.
+            Market range across published inventory to help calibrate your budget for this district.
           </p>
           <div className="mt-4 grid gap-3 sm:grid-cols-3">
-            <div className="rounded-2xl bg-stone/70 p-3.5">
-              <span className="text-[11px] text-ink-muted">Lowest</span>
-              <p className="mt-0.5 font-mono text-base font-semibold text-ink">
+            <div className="rounded-2xl bg-stone/70 p-4">
+              <span className="text-xs text-ink-muted">Entry Price</span>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                 {formatNaira(bundle.typical_prices.min_price_ngn)}
               </p>
             </div>
-            <div className="rounded-2xl border border-ink/15 bg-stone p-3.5">
-              <span className="text-[11px] font-medium text-ink-muted">Typical (Median)</span>
-              <p className="mt-0.5 font-mono text-base font-bold text-ink">
+            <div className="rounded-2xl border border-ink/15 bg-stone p-4">
+              <span className="text-xs font-medium text-ink">Typical (Median)</span>
+              <p className="mt-1 font-mono text-lg font-bold tabular-nums text-ink">
                 {formatNaira(bundle.typical_prices.median_price_ngn)}
               </p>
             </div>
-            <div className="rounded-2xl bg-stone/70 p-3.5">
-              <span className="text-[11px] text-ink-muted">Highest</span>
-              <p className="mt-0.5 font-mono text-base font-semibold text-ink">
+            <div className="rounded-2xl bg-stone/70 p-4">
+              <span className="text-xs text-ink-muted">Upper Range</span>
+              <p className="mt-1 font-mono text-lg font-semibold tabular-nums text-ink">
                 {formatNaira(bundle.typical_prices.max_price_ngn)}
               </p>
             </div>

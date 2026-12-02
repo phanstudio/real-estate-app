@@ -35,14 +35,17 @@ export function FeeBreakdownCard({
     <div
       className={cn(
         variant === "popover"
-          ? "rounded-2xl border border-black/10 bg-white p-4 shadow-xl"
-          : "rounded-2xl border border-line bg-stone p-4",
+          ? "surface-elevated rounded-2xl bg-white p-4"
+          : "rounded-2xl border border-line bg-stone/70 p-4",
       )}
     >
       <div className="mb-3 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-          Nigerian Fee Breakdown (₦)
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-xs font-semibold text-ink">Nigerian Fee Breakdown</p>
+          <span className="rounded-md bg-stone px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-muted">
+            NGN
+          </span>
+        </div>
         {onClose && (
           <button
             type="button"
@@ -54,16 +57,18 @@ export function FeeBreakdownCard({
           </button>
         )}
       </div>
-      <div className="space-y-2 text-sm">
+      <div className="space-y-2 text-xs sm:text-sm">
         {rows.map((row) => (
           <div key={row.label} className="flex items-center justify-between gap-3">
             <span className="text-ink-muted">{row.label}</span>
-            <span className="font-mono font-medium text-ink">{formatNaira(row.value)}</span>
+            <span className="font-mono font-medium tabular-nums text-ink">
+              {formatNaira(row.value)}
+            </span>
           </div>
         ))}
-        <div className="mt-2 flex items-center justify-between border-t border-line pt-2.5 font-semibold text-ink">
-          <span>Total Initial Outlay</span>
-          <span className="font-mono text-base">{formatNaira(total)}</span>
+        <div className="mt-2.5 flex items-baseline justify-between border-t border-line pt-2.5 font-semibold text-ink">
+          <span className="text-xs sm:text-sm">Total Initial Outlay</span>
+          <span className="font-mono text-base font-bold tabular-nums">{formatNaira(total)}</span>
         </div>
       </div>
     </div>

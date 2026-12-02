@@ -15,9 +15,9 @@ export function NairaPrice({
 }: NairaPriceProps) {
   const suffix = rentPeriodSuffix(period);
   return (
-    <span className={cn("font-mono tracking-tight text-ink", className)}>
+    <span className={cn("font-mono tabular-nums tracking-tight text-ink", className)}>
       {formatNaira(amount, compact)}
-      {suffix && <span className="ml-1 text-xs font-normal text-ink-muted">{suffix}</span>}
+      {suffix && <span className="ml-1 font-sans text-xs font-normal text-ink-muted">{suffix}</span>}
     </span>
   );
 }

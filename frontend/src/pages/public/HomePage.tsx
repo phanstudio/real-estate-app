@@ -30,6 +30,7 @@ export function HomePage() {
   const [recs, setRecs] = useState<RecommendationsResponse | null>(null);
   const [latest, setLatest] = useState<Property[]>([]);
   const [intentTab, setIntentTab] = useState("all");
+  const [initialLoading, setInitialLoading] = useState(true);
   const [offlineBanner, setOfflineBanner] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
@@ -53,6 +54,7 @@ export function HomePage() {
       setOfflineBanner(true);
     } finally {
       setRetrying(false);
+      setInitialLoading(false);
     }
   }, []);
 
@@ -178,11 +180,19 @@ export function HomePage() {
           </div>
         </div>
 
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-          {intentFiltered.map((item) => (
-            <PropertyCard key={item.id} property={item} onToggleSave={handleToggleSave} />
-          ))}
-        </div>
+        {initialLoading && latest.length === 0 ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="skeleton-shimmer h-80 rounded-3xl" />
+            ))}
+          </div>
+        ) : (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {intentFiltered.map((item) => (
+              <PropertyCard key={item.id} property={item} onToggleSave={handleToggleSave} />
+            ))}
+          </div>
+        )}
       </section>
 
       <TrustAndPartnerSection />

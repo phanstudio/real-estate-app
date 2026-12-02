@@ -18,7 +18,20 @@ export function AdminOverviewPage() {
   }, []);
 
   if (!analytics) {
-    return <p className="text-sm text-ink-muted">Loading admin governance console...</p>;
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div className="skeleton-shimmer h-12 w-80 rounded-2xl" />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="skeleton-shimmer h-28 rounded-3xl" />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-3">
+          <div className="skeleton-shimmer h-56 rounded-3xl lg:col-span-1" />
+          <div className="skeleton-shimmer h-56 rounded-3xl lg:col-span-2" />
+        </div>
+      </div>
+    );
   }
 
   return (

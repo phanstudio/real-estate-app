@@ -19,6 +19,39 @@ interface BookInspectionModalProps {
   onSuccess: () => void;
 }
 
+function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
+    date.getHours(),
+  )}:${pad(date.getMinutes())}`;
+}
+
+function buildQuickSlots(): { label: string; value: string }[] {
+  const now = new Date();
+  const tomorrowMorning = new Date(now);
+  tomorrowMorning.setDate(now.getDate() + 1);
+  tomorrowMorning.setHours(11, 0, 0, 0);
+
+  const tomorrowAfternoon = new Date(now);
+  tomorrowAfternoon.setDate(now.getDate() + 1);
+  tomorrowAfternoon.setHours(15, 0, 0, 0);
+
+  const nextSaturday = new Date(now);
+  const daysUntilSat = (6 - now.getDay() + 7) % 7 || 7;
+  nextSaturday.setDate(now.getDate() + daysUntilSat);
+  nextSaturday.setHours(11, 0, 0, 0);
+
+  const satAfternoon = new Date(nextSaturday);
+  satAfternoon.setHours(14, 0, 0, 0);
+
+  return [
+    { label: "Tomorrow · 11:00 AM", value: toLocalInputValue(tomorrowMorning) },
+    { label: "Tomorrow · 3:00 PM", value: toLocalInputValue(tomorrowAfternoon) },
+    { label: "Saturday · 11:00 AM", value: toLocalInputValue(nextSaturday) },
+    { label: "Saturday · 2:00 PM", value: toLocalInputValue(satAfternoon) },
+  ];
+}
+
 export function BookInspectionModal({
   open,
   onClose,
@@ -26,11 +59,9 @@ export function BookInspectionModal({
   onSuccess,
 }: BookInspectionModalProps) {
   const navigate = useNavigate();
-  const [defaultDateTime] = useState(() => {
-    const tomorrow = new Date(Date.now() + 48 * 3600 * 1000);
-    tomorrow.setHours(11, 0, 0, 0);
-    return tomorrow.toISOString().slice(0, 16);
-  });
+  const [quickSlots] = useState(buildQuickSlots);
+  const [defaultDateTime] = useState(() => quickSlots[0].value);
+  const partner = property.agent ?? property.landlord ?? property.creator;
   const {
     values: draft,
     setValues: setDraft,
@@ -140,31 +171,56 @@ export function BookInspectionModal({
             clearable={false}
           />
 
-          <label className="block space-y-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+          <div className="space-y-2">
+            <label htmlFor="inspection-datetime" className="block text-xs font-medium text-ink">
               Preferred Date &amp; Time
-            </span>
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              {quickSlots.map((slot) => {
+                const active = dateTime === slot.value;
+                return (
+                  <button
+                    key={slot.label}
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, dateTime: slot.value }))}
+                    className={
+                      active
+                        ? "rounded-lg border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-white"
+                        : "rounded-lg border border-line bg-stone/70 px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+                    }
+                  >
+                    {slot.label}
+                  </button>
+                );
+              })}
+            </div>
             <input
+              id="inspection-datetime"
               type="datetime-local"
               required
               value={dateTime}
               onChange={(e) => setDraft((prev) => ({ ...prev, dateTime: e.target.value }))}
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink"
+              className="input-field font-mono tabular-nums"
             />
-          </label>
+          </div>
 
           <label className="block space-y-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              Notes (Optional)
+            <span className="text-xs font-medium text-ink">
+              Notes for {partner?.name || "Representative"}{" "}
+              <span className="font-normal text-ink-faint">(Optional)</span>
             </span>
             <textarea
               rows={2}
               value={notes}
               onChange={(e) => setDraft((prev) => ({ ...prev, notes: e.target.value }))}
               placeholder="Any specific areas, title documents, or questions for the viewing?"
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink"
+              className="input-field"
             />
           </label>
+
+          <p className="rounded-xl bg-stone/70 px-3 py-2 text-[11px] text-ink-muted">
+            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "Urbanova Partner"}</strong>. No viewing fee is charged through Urbanova.
+          </p>
 
           {error && <p className="text-xs text-danger">{error}</p>}
 
@@ -172,14 +228,14 @@ export function BookInspectionModal({
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-xl border border-line px-4 py-2 text-sm text-ink-muted hover:bg-stone"
+              className="btn-tertiary px-4 py-2 text-sm"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-ink px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="btn-primary px-5 py-2 text-sm"
             >
               {submitting ? "Booking..." : "Confirm Viewing Request"}
             </button>

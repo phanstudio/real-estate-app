@@ -10,7 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { StatusPill } from "../../components/ui";
+import { NairaPrice, StatusPill } from "../../components/ui";
 import { BookInspectionModal, MakeOfferModal } from "../../features/deals";
 import {
   AmenitiesSection,
@@ -163,8 +163,29 @@ export function PropertyDetailPage() {
 
   if (!property) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-20 text-center text-sm text-ink-muted">
-        Loading property architecture...
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8" aria-busy="true">
+        <div className="mb-5 space-y-2.5">
+          <div className="skeleton-shimmer h-6 w-24 rounded-full" />
+          <div className="skeleton-shimmer h-9 w-2/3 max-w-xl rounded-2xl" />
+          <div className="skeleton-shimmer h-4 w-56 rounded-lg" />
+        </div>
+        <div className="grid gap-3 md:grid-cols-4 md:grid-rows-2 md:h-[420px]">
+          <div className="skeleton-shimmer h-64 rounded-3xl md:col-span-2 md:row-span-2 md:h-full" />
+          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
+          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
+          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
+          <div className="skeleton-shimmer hidden rounded-2xl md:block" />
+        </div>
+        <div className="mt-8 grid gap-10 lg:grid-cols-12">
+          <div className="space-y-6 lg:col-span-8">
+            <div className="skeleton-shimmer h-20 rounded-3xl" />
+            <div className="skeleton-shimmer h-36 rounded-3xl" />
+            <div className="skeleton-shimmer h-48 rounded-3xl" />
+          </div>
+          <div className="lg:col-span-4">
+            <div className="skeleton-shimmer h-72 rounded-3xl" />
+          </div>
+        </div>
       </div>
     );
   }
@@ -232,8 +253,44 @@ export function PropertyDetailPage() {
     specItems.push(`${property.floors} floors`);
   }
 
+  function requestMakeOffer() {
+    if (!property) return;
+    if (!user) {
+      setPendingAction({
+        type: "open_offer",
+        returnTo: `/properties/${property.slug}`,
+        payload: { propertyId: property.id },
+      });
+      navigate("/login", { state: { from: `/properties/${property.slug}` } });
+      return;
+    }
+    if (!hasPermission("offers.create")) {
+      setToast("Only Customer or Admin accounts can place offers on listings.");
+      return;
+    }
+    setOfferOpen(true);
+  }
+
+  function requestBookInspection() {
+    if (!property) return;
+    if (!user) {
+      setPendingAction({
+        type: "open_booking",
+        returnTo: `/properties/${property.slug}`,
+        payload: { propertyId: property.id },
+      });
+      navigate("/login", { state: { from: `/properties/${property.slug}` } });
+      return;
+    }
+    if (!hasPermission("inspections.book")) {
+      setToast("Switch to a Customer account to book an inspection.");
+      return;
+    }
+    setInspectOpen(true);
+  }
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 pt-8 pb-28 sm:px-6 lg:px-8 lg:pb-12">
       {toast && (
         <div className="fixed right-6 bottom-6 z-50 flex max-w-sm items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-950 shadow-lg">
           <span className="flex items-center gap-2">
@@ -396,7 +453,7 @@ export function PropertyDetailPage() {
               <button
                 type="button"
                 onClick={() => setCertsOpen(true)}
-                className="rounded-xl border border-ink px-4 py-2 text-xs font-medium text-ink transition-colors hover:bg-stone"
+                className="btn-tertiary px-4 py-2 text-xs"
               >
                 Certificates
               </button>
@@ -470,42 +527,50 @@ export function PropertyDetailPage() {
             canTransact={canTransact}
             agentRating={agentReviews?.average_rating ?? null}
             agentReviewCount={agentReviews?.total_reviews ?? 0}
-            onMakeOffer={() => {
-              if (!user) {
-                setPendingAction({
-                  type: "open_offer",
-                  returnTo: `/properties/${property.slug}`,
-                  payload: { propertyId: property.id },
-                });
-                return navigate("/login", { state: { from: `/properties/${property.slug}` } });
-              }
-              if (!hasPermission("offers.create")) {
-                setToast("Only Customer or Admin accounts can place offers on listings.");
-                return;
-              }
-              setOfferOpen(true);
-            }}
-            onBookInspection={() => {
-              if (!user) {
-                setPendingAction({
-                  type: "open_booking",
-                  returnTo: `/properties/${property.slug}`,
-                  payload: { propertyId: property.id },
-                });
-                return navigate("/login", { state: { from: `/properties/${property.slug}` } });
-              }
-              if (!hasPermission("inspections.book")) {
-                setToast("Switch to a Customer account to book an inspection.");
-                return;
-              }
-              setInspectOpen(true);
-            }}
+            onMakeOffer={requestMakeOffer}
+            onBookInspection={requestBookInspection}
             onStartChat={handleStartChat}
           />
           {property.listing_type === "buy" && (
             <MortgageEstimatorCard priceNgn={property.price_ngn} />
           )}
         </aside>
+      </div>
+
+      {/* Mobile Sticky Decision Bar (keeps primary CTAs anchored while browsing on phones/tablets) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 px-4 py-3 shadow-(--shadow-elevated) backdrop-blur-md lg:hidden">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <NairaPrice
+              amount={property.price_ngn}
+              period={property.rent_period}
+              className="text-lg font-bold"
+            />
+            <p className="truncate text-[11px] text-ink-muted">
+              {agentReviews && agentReviews.average_rating !== null && agentReviews.total_reviews > 0
+                ? `★ ${agentReviews.average_rating.toFixed(1)} (${agentReviews.total_reviews}) · Verified title`
+                : getCertificateLabel(property.title_document_type).split(" (")[0]}
+            </p>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              disabled={!canTransact}
+              onClick={requestBookInspection}
+              className="btn-secondary px-3.5 py-2.5 text-xs"
+            >
+              Book Viewing
+            </button>
+            <button
+              type="button"
+              disabled={!canTransact}
+              onClick={requestMakeOffer}
+              className="btn-primary px-4 py-2.5 text-xs"
+            >
+              Reserve
+            </button>
+          </div>
+        </div>
       </div>
 
       {(property.status === "sold" || property.status === "rented") && similar.length > 0 && (

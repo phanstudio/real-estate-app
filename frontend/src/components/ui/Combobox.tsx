@@ -108,7 +108,7 @@ export function Combobox({
   return (
     <div className={cn("relative flex flex-col gap-1.5", className)}>
       {label && (
-        <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
+        <span className="text-xs font-medium text-ink">
           {label}
         </span>
       )}

@@ -1,29 +1,53 @@
-import { useMemo, useState } from "react";
-import { Building2 } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
-import { Combobox, type ComboboxOption } from "../../components/ui";
+import { useState } from "react";
+import { ArrowRight, Briefcase, Building2, Home, KeyRound, Sparkles } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
+import { cn } from "../../lib/format";
+import { peekPendingAction } from "../../lib/pending-action";
+
+type RegistrableRole = "customer" | "agent" | "landlord";
+
+const ROLE_CARDS: {
+  key: RegistrableRole;
+  title: string;
+  subtitle: string;
+  icon: typeof Home;
+}[] = [
+  {
+    key: "customer",
+    title: "Buyer / Tenant",
+    subtitle: "Save homes, book viewings & make offers",
+    icon: Home,
+  },
+  {
+    key: "agent",
+    title: "Agent",
+    subtitle: "List client properties & manage deals",
+    icon: Briefcase,
+  },
+  {
+    key: "landlord",
+    title: "Landlord",
+    subtitle: "Publish owned assets & track closings",
+    icon: KeyRound,
+  },
+];
 
 export function RegisterPage() {
-  const { register, rbac } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const pending = peekPendingAction();
+  const from = (location.state as { from?: string } | null)?.from || pending?.returnTo;
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [role, setRole] = useState<"customer" | "agent" | "landlord">("customer");
+  const [role, setRole] = useState<RegistrableRole>("customer");
   const [agencyName, setAgencyName] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-
-  const roleOptions = useMemo<ComboboxOption[]>(
-    () =>
-      rbac.roles
-        .filter((r) => r.key !== "admin")
-        .map((r) => ({ value: r.key, label: r.label, subtitle: r.description })),
-    [rbac.roles],
-  );
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -38,7 +62,7 @@ export function RegisterPage() {
         role,
         agency_name: agencyName || undefined,
       });
-      navigate(user.home_route || "/", { replace: true });
+      navigate(from || user.home_route || "/", { replace: true });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
@@ -47,100 +71,164 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-md flex-col justify-center px-4 py-12">
-      <div className="rounded-3xl border border-line bg-white p-7 shadow-sm">
-        <div className="mb-6 flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white">
+    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-lg flex-col justify-center px-4 py-12">
+      <div className="surface-elevated rounded-3xl bg-white p-7">
+        <div className="mb-5 flex items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
             <Building2 size={18} />
           </span>
           <div>
-            <h1 className="font-display text-xl font-semibold text-ink">Create Account</h1>
-            <p className="text-xs text-ink-muted">Join as a Buyer/Tenant, Agent, or Landlord</p>
+            <h1 className="font-display text-xl font-semibold tracking-tight text-ink">
+              Create your Urbanova account
+            </h1>
+            <p className="text-xs text-ink-muted">
+              Choose how you&apos;ll use Urbanova — takes less than a minute
+            </p>
           </div>
         </div>
 
+        {from && (
+          <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/80 px-3.5 py-3 text-xs text-emerald-950">
+            <Sparkles size={14} className="mt-0.5 shrink-0 text-emerald-700" />
+            <span>
+              Create your account and we&apos;ll return you straight to your property action.
+            </span>
+          </div>
+        )}
+
         <form onSubmit={handleSubmit} className="space-y-4">
-          <Combobox
-            label="Account Role"
-            options={roleOptions}
-            value={role}
-            onChange={(v) => setRole((v as "customer" | "agent" | "landlord") || "customer")}
-            clearable={false}
-          />
-          <label className="block space-y-1">
-            <span className="text-[11px] font-medium uppercase text-ink-muted">Full Name</span>
+          <div className="space-y-1.5">
+            <span className="block text-xs font-medium text-ink">I am joining as a</span>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {ROLE_CARDS.map((card) => {
+                const Icon = card.icon;
+                const selected = role === card.key;
+                return (
+                  <button
+                    key={card.key}
+                    type="button"
+                    onClick={() => setRole(card.key)}
+                    className={cn(
+                      "flex flex-col items-start rounded-2xl border p-3 text-left transition-all",
+                      selected
+                        ? "border-ink bg-stone/90 ring-1 ring-ink"
+                        : "border-line bg-white hover:border-line-strong hover:bg-stone/40",
+                    )}
+                  >
+                    <Icon
+                      size={16}
+                      className={cn("mb-1.5", selected ? "text-ink" : "text-ink-muted")}
+                    />
+                    <span className="text-xs font-semibold text-ink">{card.title}</span>
+                    <span className="mt-0.5 text-[11px] leading-snug text-ink-muted">
+                      {card.subtitle}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">Full name</span>
             <input
               type="text"
               required
+              autoComplete="name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+              placeholder="e.g. Adaeze Nwosu"
+              className="input-field"
             />
           </label>
+
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium uppercase text-ink-muted">Email</span>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-ink">Email address</span>
               <input
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                placeholder="you@example.com"
+                className="input-field"
               />
             </label>
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium uppercase text-ink-muted">Phone</span>
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-ink">
+                Phone <span className="font-normal text-ink-faint">(Optional)</span>
+              </span>
               <input
                 type="tel"
+                autoComplete="tel"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+234 80..."
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                className="input-field"
               />
             </label>
           </div>
 
           {role !== "customer" && (
-            <label className="block space-y-1">
-              <span className="text-[11px] font-medium uppercase text-ink-muted">
-                Agency / Holdings Name (Optional)
+            <label className="block space-y-1.5">
+              <span className="text-xs font-medium text-ink">
+                Agency or holdings name{" "}
+                <span className="font-normal text-ink-faint">(Optional)</span>
               </span>
               <input
                 type="text"
                 value={agencyName}
                 onChange={(e) => setAgencyName(e.target.value)}
                 placeholder="e.g. PrimeKey Realty Lagos"
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+                className="input-field"
               />
             </label>
           )}
 
-          <label className="block space-y-1">
-            <span className="text-[11px] font-medium uppercase text-ink-muted">Password</span>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">
+              Password <span className="font-normal text-ink-faint">(6+ characters)</span>
+            </span>
             <input
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm"
+              className="input-field"
             />
           </label>
 
-          {error && <p className="text-xs text-danger">{error}</p>}
+          {error && (
+            <p className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-danger">
+              {error}
+            </p>
+          )}
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-2xl bg-ink py-3 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+            className="btn-primary w-full py-3 text-sm"
           >
-            {loading ? "Creating account..." : "Create Account"}
+            {loading ? (
+              "Creating account..."
+            ) : (
+              <>
+                Create Account <ArrowRight size={15} />
+              </>
+            )}
           </button>
         </form>
 
         <p className="mt-5 text-center text-xs text-ink-muted">
           Already registered?{" "}
-          <Link to="/login" className="font-semibold text-ink underline">
+          <Link
+            to="/login"
+            state={from ? { from } : undefined}
+            className="font-semibold text-ink underline"
+          >
             Sign in
           </Link>
         </p>

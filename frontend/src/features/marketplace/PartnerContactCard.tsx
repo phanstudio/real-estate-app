@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Calendar, HandCoins, Info, MessageSquare, Star } from "lucide-react";
+import { Calendar, HandCoins, Info, MessageSquare, Star } from "lucide-react";
 import { FeeBreakdownCard, NairaPrice } from "../../components/ui";
 import { cn, formatNaira } from "../../lib/format";
 import type { PropertyDetail } from "../../types";
@@ -23,7 +23,6 @@ export function PartnerContactCard({
   agentRating = null,
   agentReviewCount = 0,
 }: PartnerContactCardProps) {
-  const partner = property.agent ?? property.landlord ?? property.creator;
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [openAbove, setOpenAbove] = useState(false);
   const popoverContainerRef = useRef<HTMLDivElement | null>(null);
@@ -61,7 +60,7 @@ export function PartnerContactCard({
   }
 
   return (
-    <div className="rounded-3xl border border-line bg-white p-6 shadow-md">
+    <div className="surface-elevated rounded-3xl bg-white p-6">
       {/* Pricing Header: Base price on top, Total initial move-in with breakdown popup directly below */}
       <div ref={popoverContainerRef} className="relative border-b border-line pb-4">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -71,7 +70,7 @@ export function PartnerContactCard({
             className="text-2xl font-bold"
           />
 
-          <div className="flex items-center gap-1 text-xs font-medium text-ink">
+          <div className="flex items-center gap-1 text-xs font-medium tabular-nums text-ink">
             <Star size={13} className="fill-amber-400 text-amber-400" />
             {agentRating !== null && agentReviewCount > 0 ? (
               <>
@@ -89,7 +88,7 @@ export function PartnerContactCard({
         <div className="mt-2 flex items-center justify-between gap-2 text-xs">
           <span className="shrink-0 text-ink-muted">Total initial move-in</span>
           <div className="flex items-center gap-1.5">
-            <span className="whitespace-nowrap font-mono text-sm font-semibold text-ink">
+            <span className="whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-ink">
               {formatNaira(property.total_initial_ngn)}
             </span>
             <button
@@ -140,7 +139,7 @@ export function PartnerContactCard({
           type="button"
           onClick={onMakeOffer}
           disabled={!canTransact}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-ink px-4 py-3 text-sm font-medium text-white transition-opacity hover:opacity-90 disabled:opacity-50"
+          className="btn-primary w-full px-4 py-3 text-sm"
         >
           <HandCoins size={16} /> Make Offer / Reserve
         </button>
@@ -149,7 +148,7 @@ export function PartnerContactCard({
           type="button"
           onClick={onBookInspection}
           disabled={!canTransact}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-stone px-4 py-3 text-sm font-medium text-ink transition-colors hover:bg-stone/80 disabled:opacity-50"
+          className="btn-secondary w-full px-4 py-3 text-sm"
         >
           <Calendar size={16} /> Book Viewing
         </button>
@@ -157,7 +156,7 @@ export function PartnerContactCard({
         <button
           type="button"
           onClick={onStartChat}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl border border-line bg-white px-4 py-2.5 text-xs font-medium text-ink hover:bg-stone"
+          className="btn-tertiary w-full px-4 py-2.5 text-xs"
         >
           <MessageSquare size={14} /> Message Agent / Landlord
         </button>

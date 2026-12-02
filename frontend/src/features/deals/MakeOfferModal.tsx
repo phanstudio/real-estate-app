@@ -46,6 +46,23 @@ export function MakeOfferModal({ open, onClose, property, onSuccess }: MakeOffer
   const [error, setError] = useState("");
   const [submittedAmount, setSubmittedAmount] = useState<number | null>(null);
 
+  const numericAmount = Number(amount) || 0;
+  const askingPrice = property.price_ngn;
+  const deltaNgn = numericAmount - askingPrice;
+  const deltaPct = askingPrice > 0 ? Math.round((deltaNgn / askingPrice) * 1000) / 10 : 0;
+  const ancillaryFees =
+    property.agency_fee_ngn +
+    property.legal_fee_ngn +
+    property.caution_fee_ngn +
+    property.service_charge_ngn;
+  const estimatedTotalOutlay = (numericAmount > 0 ? numericAmount : askingPrice) + ancillaryFees;
+
+  const presets = [
+    { label: "Asking price", value: askingPrice },
+    { label: "5% below", value: Math.round(askingPrice * 0.95) },
+    { label: "10% below", value: Math.round(askingPrice * 0.9) },
+  ];
+
   function handleClose() {
     setSubmittedAmount(null);
     setError("");
@@ -142,30 +159,82 @@ export function MakeOfferModal({ open, onClose, property, onSuccess }: MakeOffer
             clearable={false}
           />
 
-          <label className="block space-y-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              Offered Base Amount (₦)
-            </span>
+          <div className="space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="offer-base-amount" className="text-xs font-medium text-ink">
+                Your Offered Base Amount (₦)
+              </label>
+              {numericAmount > 0 && (
+                <span
+                  className={
+                    deltaNgn === 0
+                      ? "rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-800"
+                      : deltaNgn < 0
+                        ? "rounded-full bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800"
+                        : "rounded-full bg-stone px-2.5 py-0.5 text-[11px] font-medium text-ink"
+                  }
+                >
+                  {deltaNgn === 0
+                    ? "Matches asking price"
+                    : deltaNgn < 0
+                      ? `${Math.abs(deltaPct)}% below asking`
+                      : `+${deltaPct}% above asking`}
+                </span>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {presets.map((preset) => {
+                const isSelected = numericAmount === preset.value;
+                return (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => setDraft((prev) => ({ ...prev, amount: String(preset.value) }))}
+                    className={
+                      isSelected
+                        ? "rounded-lg border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-white"
+                        : "rounded-lg border border-line bg-stone/70 px-2.5 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+                    }
+                  >
+                    {preset.label} ·{" "}
+                    <span className="font-mono tabular-nums">{formatNaira(preset.value, true)}</span>
+                  </button>
+                );
+              })}
+            </div>
+
             <input
+              id="offer-base-amount"
               type="number"
               min={1000}
               required
               value={amount}
               onChange={(e) => setDraft((prev) => ({ ...prev, amount: e.target.value }))}
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 font-mono text-sm text-ink"
+              className="input-field font-mono tabular-nums"
             />
-          </label>
+
+            <div className="flex items-center justify-between rounded-xl border border-line bg-stone/60 px-3.5 py-2.5 text-xs">
+              <span className="text-ink-muted">
+                Est. Total Initial Outlay {ancillaryFees > 0 ? "(incl. Nigerian fees)" : ""}
+              </span>
+              <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                {formatNaira(estimatedTotalOutlay)}
+              </span>
+            </div>
+          </div>
 
           <label className="block space-y-1.5">
-            <span className="text-[11px] font-medium uppercase tracking-wider text-ink-muted">
-              Terms &amp; Notes for Agent / Landlord
+            <span className="text-xs font-medium text-ink">
+              Terms &amp; Notes for Agent / Landlord{" "}
+              <span className="font-normal text-ink-faint">(Optional)</span>
             </span>
             <textarea
               rows={3}
               value={message}
               onChange={(e) => setDraft((prev) => ({ ...prev, message: e.target.value }))}
               placeholder="Share proposed payment timeline, move-in date, or legal review note..."
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink"
+              className="input-field"
             />
           </label>
 
@@ -175,14 +244,14 @@ export function MakeOfferModal({ open, onClose, property, onSuccess }: MakeOffer
             <button
               type="button"
               onClick={handleClose}
-              className="rounded-xl border border-line px-4 py-2 text-sm text-ink-muted hover:bg-stone"
+              className="btn-tertiary px-4 py-2 text-sm"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="rounded-xl bg-ink px-5 py-2 text-sm font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="btn-primary px-5 py-2 text-sm"
             >
               {submitting ? "Submitting..." : "Submit Offer"}
             </button>

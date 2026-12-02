@@ -17,7 +17,20 @@ export function StudioOverviewPage() {
   }, []);
 
   if (!analytics) {
-    return <p className="text-sm text-ink-muted">Loading uploader studio...</p>;
+    return (
+      <div className="space-y-6" aria-busy="true">
+        <div className="skeleton-shimmer h-12 w-72 rounded-2xl" />
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {[1, 2, 3, 4].map((n) => (
+            <div key={n} className="skeleton-shimmer h-24 rounded-3xl" />
+          ))}
+        </div>
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div className="skeleton-shimmer h-72 rounded-3xl" />
+          <div className="skeleton-shimmer h-72 rounded-3xl" />
+        </div>
+      </div>
+    );
   }
 
   return (

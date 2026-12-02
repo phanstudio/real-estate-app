@@ -219,7 +219,7 @@ export function ListingsPage() {
       {loading ? (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {[1, 2, 3, 4].map((n) => (
-            <div key={n} className="h-80 animate-pulse rounded-3xl bg-stone" />
+            <div key={n} className="skeleton-shimmer h-80 rounded-3xl" />
           ))}
         </div>
       ) : items.length === 0 ? (

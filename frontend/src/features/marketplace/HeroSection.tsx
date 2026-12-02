@@ -1,5 +1,3 @@
-import { ArrowUpRight } from "lucide-react";
-import { Link } from "react-router-dom";
 import { HeroSearchBar } from "./HeroSearchBar";
 
 export function HeroSection() {
