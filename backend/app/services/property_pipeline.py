@@ -131,11 +131,18 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
 
     initial_status = "pending_review" if payload.submit_for_review else "draft"
     now = datetime.utcnow()
-    coords = resolve_coordinates_for_place(session, payload.state, payload.area)
+    state = payload.state.strip()
+    area = payload.area.strip()
+    city = payload.city.strip() or area or state
+    address = payload.address.strip()
+    if payload.latitude is not None and payload.longitude is not None:
+        coords: Optional[tuple[float, float]] = (payload.latitude, payload.longitude)
+    else:
+        coords = resolve_coordinates_for_place(session, state, area)
     synced_images, synced_gallery = normalize_gallery(payload.gallery, payload.images)
     prop = Property(
         id=new_id(),
-        slug=_slugify(f"{payload.title}-{payload.area or payload.city}"),
+        slug=_slugify(f"{payload.title}-{area or city or state}"),
         title=payload.title.strip(),
         summary=payload.summary.strip(),
         description=payload.description.strip(),
@@ -147,17 +154,17 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         legal_fee_ngn=max(payload.legal_fee_ngn, 0),
         caution_fee_ngn=max(payload.caution_fee_ngn, 0),
         service_charge_ngn=max(payload.service_charge_ngn, 0),
-        state=payload.state,
-        city=payload.city,
-        area=payload.area,
-        address=payload.address,
+        state=state,
+        city=city,
+        area=area,
+        address=address,
         latitude=coords[0] if coords else None,
         longitude=coords[1] if coords else None,
         bedrooms=max(payload.bedrooms, 0),
         bathrooms=max(payload.bathrooms, 0),
         toilets=max(payload.toilets, 0),
         parking_spaces=max(payload.parking_spaces, 0),
-        floors=max(payload.floors, 1),
+        floors=max(payload.floors, 0),
         area_sqm=max(payload.area_sqm, 0),
         furnishing=payload.furnishing,
         amenities=payload.amenities,
@@ -218,8 +225,24 @@ def update_property_listing(
         prop.images = synced_images
         prop.gallery = synced_gallery
 
+    for str_field in ("state", "city", "area", "address"):
+        if str_field in data and data[str_field] is not None:
+            data[str_field] = str(data[str_field]).strip()
+
+    location_changed = any(k in data for k in ("state", "area"))
+    coords_provided = "latitude" in data or "longitude" in data
+    published_loc_changed = any(k in data for k in ("state", "city", "area", "latitude", "longitude"))
+
     for field, value in data.items():
         setattr(prop, field, value)
+
+    if not prop.city:
+        prop.city = prop.area or prop.state
+
+    if location_changed and not coords_provided:
+        coords = resolve_coordinates_for_place(session, prop.state, prop.area)
+        if coords:
+            prop.latitude, prop.longitude = coords
 
     now = datetime.utcnow()
     prop.updated_at = now
@@ -237,6 +260,8 @@ def update_property_listing(
             "pending_review",
             "Live listing modified by uploader; moved back to pending_review for re-approval.",
         )
+    elif prop.status == "published" and published_loc_changed:
+        upsert_location_from_property(session, prop)
 
     session.add(prop)
     session.commit()

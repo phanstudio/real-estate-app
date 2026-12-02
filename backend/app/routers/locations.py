@@ -1,10 +1,12 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, select
 
 from ..database import get_session
 from ..models.location import Location
 from ..models.property import Property
-from ..services.geocoder import search_places
+from ..services.geocoder import reverse_geocode_coords, search_places
 from ..services.nigeria_locations import (
     build_live_catalog_payload,
     find_nearest_area,
@@ -28,10 +30,24 @@ def search_all_places(
     q: str = Query(default=""),
     limit: int = Query(default=8, ge=1, le=20),
     external: bool = True,
+    state: Optional[str] = Query(default=None),
     session: Session = Depends(get_session),
 ):
     """Unified all-Nigeria autocomplete across 36 States + FCT + LGAs + estates + cached geocoder."""
-    return {"query": q, "places": search_places(session, q, limit=limit, allow_external=external)}
+    return {
+        "query": q,
+        "places": search_places(session, q, limit=limit, allow_external=external, state=state),
+    }
+
+
+@router.get("/reverse-geocode")
+def reverse_geocode(
+    lat: float = Query(...),
+    lng: float = Query(...),
+    session: Session = Depends(get_session),
+):
+    """Reverse-geocodes coordinates to Nigerian state/city/area/address with local fallback."""
+    return {"place": reverse_geocode_coords(session, lat, lng)}
 
 
 @router.get("/area-suggest")

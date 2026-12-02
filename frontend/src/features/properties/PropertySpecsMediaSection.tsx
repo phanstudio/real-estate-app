@@ -69,9 +69,14 @@ export function PropertySpecsMediaSection({ form, onUpdate }: PropertySpecsMedia
             <input
               type="number"
               min={0}
-              value={form.area_sqm}
-              onChange={(e) => onUpdate({ area_sqm: Number(e.target.value) || 0 })}
-              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 font-mono text-sm text-ink"
+              value={form.area_sqm === 0 ? "" : form.area_sqm}
+              placeholder="e.g. 340"
+              onChange={(e) =>
+                onUpdate({
+                  area_sqm: e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0),
+                })
+              }
+              className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 font-mono text-sm text-ink placeholder:text-ink-faint"
             />
           </label>
           <Combobox

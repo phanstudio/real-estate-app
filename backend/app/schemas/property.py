@@ -26,9 +26,11 @@ class PropertyCreate(SQLModel):
     caution_fee_ngn: int = 0
     service_charge_ngn: int = 0
     state: str
-    city: str
+    city: str = ""
     area: str = ""
     address: str = ""
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     bedrooms: int = 0
     bathrooms: int = 0
     toilets: int = 0
@@ -62,6 +64,8 @@ class PropertyUpdate(SQLModel):
     city: Optional[str] = None
     area: Optional[str] = None
     address: Optional[str] = None
+    latitude: Optional[float] = None
+    longitude: Optional[float] = None
     bedrooms: Optional[int] = None
     bathrooms: Optional[int] = None
     toilets: Optional[int] = None

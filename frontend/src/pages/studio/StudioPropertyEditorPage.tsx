@@ -18,22 +18,24 @@ const EMPTY_FORM: PropertyPayload = {
   description: "",
   listing_type: "buy",
   property_type: "duplex",
-  price_ngn: 120_000_000,
+  price_ngn: 0,
   rent_period: "one_time",
-  agency_fee_ngn: 6_000_000,
-  legal_fee_ngn: 3_000_000,
+  agency_fee_ngn: 0,
+  legal_fee_ngn: 0,
   caution_fee_ngn: 0,
   service_charge_ngn: 0,
-  state: "Lagos",
-  city: "Lagos Island & Eti-Osa",
-  area: "Lekki Phase 1",
+  state: "",
+  city: "",
+  area: "",
   address: "",
-  bedrooms: 4,
-  bathrooms: 4,
-  toilets: 5,
-  parking_spaces: 2,
-  floors: 2,
-  area_sqm: 340,
+  latitude: null,
+  longitude: null,
+  bedrooms: 0,
+  bathrooms: 0,
+  toilets: 0,
+  parking_spaces: 0,
+  floors: 0,
+  area_sqm: 0,
   furnishing: "unfurnished",
   amenities: [],
   images: [],
@@ -76,6 +78,8 @@ export function StudioPropertyEditorPage() {
         city: prop.city,
         area: prop.area,
         address: prop.address,
+        latitude: prop.latitude ?? null,
+        longitude: prop.longitude ?? null,
         bedrooms: prop.bedrooms,
         bathrooms: prop.bathrooms,
         toilets: prop.toilets,
@@ -100,15 +104,40 @@ export function StudioPropertyEditorPage() {
 
   async function persist(submitForReview: boolean) {
     setError("");
+    if (!form.title.trim()) {
+      setError("Please enter a property headline.");
+      return;
+    }
+    if (!form.state.trim()) {
+      setError("Please search and select a Nigerian location (state is required).");
+      return;
+    }
+    if (submitForReview && !(form.area.trim() || form.city.trim())) {
+      setError("Please specify a neighborhood, area, or city before submitting for review.");
+      return;
+    }
+    if (submitForReview && form.price_ngn <= 0) {
+      setError("Please enter a valid price before submitting for review.");
+      return;
+    }
+
+    const payload: PropertyPayload = {
+      ...form,
+      state: form.state.trim(),
+      area: form.area.trim(),
+      city: form.city.trim() || form.area.trim() || form.state.trim(),
+      address: form.address.trim(),
+    };
+
     setSaving(true);
     try {
       if (isEditing && id) {
-        const updated = await propertiesApi.update(id, form);
+        const updated = await propertiesApi.update(id, payload);
         if (submitForReview && ["draft", "changes_requested", "rejected"].includes(updated.status)) {
           await propertiesApi.submitForReview(id);
         }
       } else {
-        await propertiesApi.create({ ...form, submit_for_review: submitForReview });
+        await propertiesApi.create({ ...payload, submit_for_review: submitForReview });
       }
       navigate("/studio/properties");
     } catch (err) {

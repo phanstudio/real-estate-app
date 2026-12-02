@@ -466,6 +466,112 @@ class CustomerFlowsTests(unittest.TestCase):
         self.assertGreaterEqual(len(b_items), 3)
         self.assertTrue(all(p["state"] == "Lagos" for p in b_items))
 
+    def test_agent_draft_custom_locations_coordinates_and_reverse_geocode(self) -> None:
+        from app.services.geocoder import _normalize_nigeria_state
+
+        # 1. State normalization maps common external geocoder variants
+        self.assertEqual(_normalize_nigeria_state("Lagos State"), "Lagos")
+        self.assertEqual(_normalize_nigeria_state("Federal Capital Territory"), "Abuja (FCT)")
+        self.assertEqual(_normalize_nigeria_state("Akwa Ibom State"), "Akwa Ibom")
+
+        agent_h = self._headers("agent@urbanova.ng")
+        admin_h = self._headers("admin@urbanova.ng")
+
+        # 2. Agent creates a draft in a non-curated state & custom neighborhood with exact coordinates
+        draft = self.client.post(
+            "/api/properties",
+            headers=agent_h,
+            json={
+                "title": "Ewet Housing Modern Villa",
+                "price_ngn": 95_000_000,
+                "state": "Akwa Ibom",
+                "city": "Uyo",
+                "area": "Ewet Housing Estate",
+                "address": "Plot 12 G-Line",
+                "latitude": 5.0211,
+                "longitude": 7.9478,
+                "floors": 0,
+                "submit_for_review": True,
+            },
+        )
+        self.assertEqual(draft.status_code, 201, draft.text)
+        ddata = draft.json()
+        self.assertAlmostEqual(ddata["latitude"], 5.0211, places=4)
+        self.assertAlmostEqual(ddata["longitude"], 7.9478, places=4)
+        self.assertEqual(ddata["area"], "Ewet Housing Estate")
+        self.assertEqual(ddata["city"], "Uyo")
+        self.assertEqual(ddata["state"], "Akwa Ibom")
+        self.assertEqual(ddata["floors"], 0)
+        pid = ddata["id"]
+
+        # 3. Updating coordinates explicitly persists; updating area without coordinates re-resolves
+        patch_coords = self.client.patch(
+            f"/api/properties/{pid}",
+            headers=agent_h,
+            json={"latitude": 5.0255, "longitude": 7.9511},
+        )
+        self.assertEqual(patch_coords.status_code, 200, patch_coords.text)
+        self.assertAlmostEqual(patch_coords.json()["latitude"], 5.0255, places=4)
+        self.assertAlmostEqual(patch_coords.json()["longitude"], 7.9511, places=4)
+
+        patch_area = self.client.patch(
+            f"/api/properties/{pid}",
+            headers=agent_h,
+            json={"state": "Lagos", "city": "Lagos Island & Eti-Osa", "area": "Ikoyi"},
+        )
+        self.assertEqual(patch_area.status_code, 200, patch_area.text)
+        self.assertAlmostEqual(patch_area.json()["latitude"], 6.4549, places=4)
+
+        # Restore Akwa Ibom + Ewet Housing Estate coordinates before publishing
+        restore = self.client.patch(
+            f"/api/properties/{pid}",
+            headers=agent_h,
+            json={
+                "state": "Akwa Ibom",
+                "city": "Uyo",
+                "area": "Ewet Housing Estate",
+                "latitude": 5.0211,
+                "longitude": 7.9478,
+            },
+        )
+        self.assertEqual(restore.status_code, 200, restore.text)
+
+        # 4. Publish property -> searchable via state-scoped places & public area search
+        pub = self.client.post(
+            f"/api/properties/{pid}/review",
+            headers=admin_h,
+            json={"decision": "approve", "notes": "Verified", "title_verified": True},
+        )
+        self.assertEqual(pub.status_code, 200, pub.text)
+
+        places = self.client.get(
+            "/api/catalog/places",
+            params={"q": "Ewet", "state": "Akwa Ibom", "external": "false"},
+        )
+        self.assertEqual(places.status_code, 200)
+        self.assertTrue(
+            any(p["label"] == "Ewet Housing Estate, Akwa Ibom" for p in places.json()["places"])
+        )
+
+        search = self.client.get(
+            "/api/properties/search",
+            params={"area": "Ewet Housing Estate"},
+        )
+        self.assertEqual(search.status_code, 200, search.text)
+        sdata = search.json()
+        self.assertFalse(sdata["area_not_found"])
+        self.assertTrue(any(item["id"] == pid for item in sdata["items"]))
+
+        # 5. Reverse geocode returns valid Lagos place
+        rev = self.client.get(
+            "/api/catalog/reverse-geocode",
+            params={"lat": 6.4549, "lng": 3.4346},
+        )
+        self.assertEqual(rev.status_code, 200, rev.text)
+        place = rev.json()["place"]
+        self.assertIsNotNone(place)
+        self.assertEqual(place["state"], "Lagos")
+
 
 if __name__ == "__main__":
     unittest.main()

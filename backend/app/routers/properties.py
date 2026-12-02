@@ -8,6 +8,7 @@ from sqlmodel import Session, or_, select
 from ..database import get_session
 from ..models.customer_features import SavedProperty, SearchAlert, UserSearchHistory
 from ..models.deal import Inspection, Offer
+from ..models.location import Location
 from ..models.property import Property
 from ..models.user import User
 from ..rbac import get_optional_user, require_permission
@@ -167,10 +168,19 @@ def search_public_properties(
         if is_known_area(effective_area):
             effective_area = canonical_area_name(effective_area)
         else:
-            area_not_found = True
-            area_suggestions = [
-                AreaSuggestion(**s) for s in suggest_closest_areas(effective_area, limit=5)
-            ]
+            db_area = session.exec(
+                select(Location).where(
+                    Location.level != "state",
+                    Location.name.ilike(effective_area),
+                )
+            ).first()
+            if db_area:
+                effective_area = db_area.name
+            else:
+                area_not_found = True
+                area_suggestions = [
+                    AreaSuggestion(**s) for s in suggest_closest_areas(effective_area, limit=5)
+                ]
 
     stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
     stmt = _apply_property_filters(

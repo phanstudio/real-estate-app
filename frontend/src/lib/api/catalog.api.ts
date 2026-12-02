@@ -8,17 +8,33 @@ export interface PlaceSuggestion {
   area?: string | null;
   city?: string | null;
   state: string;
+  address?: string | null;
   latitude?: number | null;
   longitude?: number | null;
   count: number;
   source: string;
 }
 
+export interface ReverseGeocodePlace {
+  label: string;
+  state: string;
+  city?: string | null;
+  area?: string | null;
+  address?: string | null;
+  latitude: number;
+  longitude: number;
+  source: string;
+}
+
 export const catalogApi = {
   getCatalog: () => apiRequest<CatalogPayload>("/api/catalog/locations"),
-  searchPlaces: (q: string, limit = 8) =>
+  searchPlaces: (q: string, limit = 8, state?: string) =>
     apiRequest<{ query: string; places: PlaceSuggestion[] }>(
-      `/api/catalog/places${buildQuery({ q, limit })}`,
+      `/api/catalog/places${buildQuery({ q, limit, state })}`,
+    ),
+  reverseGeocode: (lat: number, lng: number) =>
+    apiRequest<{ place: ReverseGeocodePlace | null }>(
+      `/api/catalog/reverse-geocode${buildQuery({ lat, lng })}`,
     ),
   suggestAreas: (q: string, limit = 5) =>
     apiRequest<{ query: string; suggestions: AreaSuggestion[] }>(
