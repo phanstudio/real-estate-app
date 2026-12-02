@@ -210,14 +210,14 @@ export function PublicNavbar() {
         )}
 
         <div className="flex items-center gap-2">
-          {!user && (
+          {/* {!user && (
             <Link
               to="/register"
               className="hidden rounded-full px-3 py-2 text-xs font-medium text-ink-muted hover:bg-stone hover:text-ink md:inline-flex"
             >
               List your property
             </Link>
-          )}
+          )} */}
           {user ? (
             <>
               <NotificationBell />

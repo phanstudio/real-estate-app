@@ -115,12 +115,12 @@ export function DashboardSidebar() {
       </nav>
 
       <div className="shrink-0 space-y-2 border-t border-black/[0.08] px-5 pt-4 pb-5">
-        <Link
+        {/* <Link
           to="/properties"
           className="flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-ink-muted hover:bg-black/5 hover:text-ink"
         >
           <Store size={15} /> Browse Marketplace
-        </Link>
+        </Link> */}
         {user && (
           <div className="rounded-2xl bg-stone px-3 py-2.5">
             <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
