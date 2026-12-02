@@ -48,7 +48,7 @@ def _reg(
 
 
 REGIONAL_SPECS: List[PropertySpec] = [
-    # ================= RIVERS — PORT HARCOURT (18) =================
+    # ================= RIVERS - PORT HARCOURT (18) =================
     # Old GRA (4)
     _reg("Rivers", "Port Harcourt", "Old GRA", "Forces Avenue 1-Bed Guest Loft", "rent", "apartment", 2_200_000, "yearly", 1, 1, 66, "semi_furnished", "c_of_o", True, "u-agent-5", "u-landlord-3"),
     _reg("Rivers", "Port Harcourt", "Old GRA", "Harley Street 2-Bed Garden Flat", "rent", "apartment", 4_800_000, "yearly", 2, 2, 130, "semi_furnished", "c_of_o", True, "u-agent-2", "u-landlord-2", is_featured=True),
@@ -77,7 +77,7 @@ REGIONAL_SPECS: List[PropertySpec] = [
     _reg("Rivers", "Port Harcourt", "Rumuola", "Stadium Road 2-Bed Family Flat", "rent", "apartment", 1_500_000, "yearly", 2, 2, 98, "unfurnished", "deed_of_assignment", True, "u-agent-6", "u-landlord-3"),
     _reg("Rivers", "Port Harcourt", "Rumuola", "Rumuola Commercial Hub Suite", "commercial", "commercial_space", 3_800_000, "yearly", 0, 2, 90, "unfurnished", "deed_of_assignment", True, "u-agent-5", "u-landlord-3"),
 
-    # ================= OYO — IBADAN (16) =================
+    # ================= OYO - IBADAN (16) =================
     # Bodija (4)
     _reg("Oyo", "Ibadan", "Bodija", "Old Bodija 1-Bed Scholar Flat", "rent", "apartment", 750_000, "yearly", 1, 1, 52, "unfurnished", "c_of_o", True, "u-agent-5", "u-landlord-4"),
     _reg("Oyo", "Ibadan", "Bodija", "Awolowo Avenue 2-Bed Flat", "rent", "apartment", 1_900_000, "yearly", 2, 2, 110, "unfurnished", "c_of_o", True, "u-agent-5", "u-landlord-4", is_featured=True),
@@ -104,7 +104,7 @@ REGIONAL_SPECS: List[PropertySpec] = [
     _reg("Oyo", "Ibadan", "Alalubosa GRA", "Alalubosa 600m² Gated Plot", "land", "land_plot", 19_000_000, "one_time", 0, 0, 600, "unfurnished", "c_of_o", True, "u-agent-5", "u-landlord-4"),
     _reg("Oyo", "Ibadan", "Alalubosa GRA", "Alalubosa Lakeview 3-Bed Duplex", "buy", "duplex", 36_500_000, "one_time", 3, 4, 230, "unfurnished", "c_of_o", True, "u-agent-5", "u-landlord-4", floors=2),
 
-    # ================= OGUN — ABEOKUTA & IBAFO (14) =================
+    # ================= OGUN - ABEOKUTA & IBAFO (14) =================
     # Ibara GRA (4)
     _reg("Ogun", "Abeokuta & Ibafo", "Ibara GRA", "Ibara Housing 1-Bed Annex Flat", "rent", "apartment", 700_000, "yearly", 1, 1, 52, "unfurnished", "c_of_o", True, "u-agent-3", "u-landlord-4"),
     _reg("Ogun", "Abeokuta & Ibafo", "Ibara GRA", "Ibara GRA 2-Bed Executive Flat", "rent", "apartment", 1_850_000, "yearly", 2, 2, 110, "semi_furnished", "c_of_o", True, "u-agent-3", "u-landlord-4", is_featured=True),

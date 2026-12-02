@@ -1,4 +1,4 @@
-/* Official Firebase Cloud Messaging Service Worker for Urbanova Web Push */
+/* Official Firebase Cloud Messaging Service Worker for JajaRent Web Push */
 self.addEventListener("push", (event) => {
   if (!event.data) return;
   let data = {};
@@ -8,12 +8,13 @@ self.addEventListener("push", (event) => {
     return;
   }
   const notification = data.notification || {};
-  const title = notification.title || "Urbanova Notification";
+  const title = notification.title || "JajaRent Notification";
   const body = notification.body || "";
   const targetRoute = (data.data && data.data.target_route) || "/";
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
+      icon: "/favicon.svg",
       data: { targetRoute },
     }),
   );

@@ -41,7 +41,7 @@ export function ClosestOptionsPanel({
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
           <div>
             <span className="inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-900">
-              No exact match — closest options shown together
+              No exact match - closest options shown together
             </span>
             <h2 className="mt-2 font-display text-xl font-semibold text-ink">
               We couldn&apos;t find an exact match, so here are your closest options
@@ -78,7 +78,7 @@ export function ClosestOptionsPanel({
         </div>
         {alertSaved && (
           <p className="mt-3 text-xs font-medium text-emerald-800">
-            Alert confirmed — we&apos;ll notify you the moment a matching listing appears.
+            Alert confirmed - we&apos;ll notify you the moment a matching listing appears.
           </p>
         )}
       </div>

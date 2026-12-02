@@ -28,7 +28,7 @@ def _price_band(price_ngn: int) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed Urbanova Real Estate database.")
+    parser = argparse.ArgumentParser(description="Seed JajaRent Real Estate database.")
     parser.add_argument(
         "--reset",
         action="store_true",
@@ -56,7 +56,7 @@ def main() -> None:
     band_counts = Counter(_price_band(p.price_ngn) for p in props)
     rev_status_counts = Counter(r.moderation_status for r in reviews)
 
-    print("=== Urbanova Seed Complete ===")
+    print("=== JajaRent Seed Complete ===")
     print(f"Newly inserted -> users: {summary['users_added']}, catalog_props: {summary['catalog_properties_added']}, reviews: {summary['reviews_and_ops']['reviews']}")
     print(f"Totals -> users: {len(users)}, properties: {len(props)}, reviews: {len(reviews)}, disputes: {len(disputes)}, ops_cases: {len(cases)}, review_prompts: {len(prompts)}")
     print("Properties by state:", dict(sorted(state_counts.items())))

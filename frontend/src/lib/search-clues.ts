@@ -11,8 +11,8 @@ export interface LocationOverride {
   state?: string;
 }
 
-const CLUES_KEY = "urbanova.search_clues";
-const OVERRIDE_KEY = "urbanova.location_override";
+const CLUES_KEY = "jajarent.search_clues";
+const OVERRIDE_KEY = "jajarent.location_override";
 const MAX_CLUES = 6;
 
 export function getRecentSearchClues(): SearchClue[] {

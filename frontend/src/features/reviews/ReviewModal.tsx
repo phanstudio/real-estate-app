@@ -91,7 +91,7 @@ export function ReviewModal({
       <form onSubmit={handleSubmit} className="space-y-4">
         {restored && (
           <div className="flex items-center justify-between rounded-xl bg-stone px-3 py-2 text-[11px] text-ink-muted">
-            <span>Review draft saved automatically — pick up where you left off.</span>
+            <span>Review draft saved automatically - pick up where you left off.</span>
             <button type="button" onClick={clearDraft} className="font-semibold text-ink underline">
               Clear
             </button>
@@ -137,11 +137,10 @@ export function ReviewModal({
                   key={tag}
                   type="button"
                   onClick={() => toggleTag(tag)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    active
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${active
                       ? "border-ink bg-ink text-white"
                       : "border-line bg-white text-ink-muted hover:text-ink"
-                  }`}
+                    }`}
                 >
                   {tag}
                 </button>
@@ -172,7 +171,7 @@ export function ReviewModal({
             </p>
             {unverifiedError && (
               <a
-                href="mailto:support@urbanova.ng?subject=Verify%20Completed%20Viewing"
+                href="mailto:support@jajarent.ng?subject=Verify%20Completed%20Viewing"
                 className="mt-2 inline-block font-semibold underline"
               >
                 Contact Support to verify your viewing &rarr;

@@ -60,7 +60,7 @@ export function UserManagementTable({
                     {u.email} · {u.phone}
                   </p>
                 </td>
-                <td className="px-5 py-3.5 text-xs text-ink-muted">{u.agency_name || "—"}</td>
+                <td className="px-5 py-3.5 text-xs text-ink-muted">{u.agency_name || "-"}</td>
                 <td className="w-44 px-5 py-3.5">
                   <Combobox
                     options={ROLE_OPTIONS}
@@ -74,11 +74,10 @@ export function UserManagementTable({
                   <button
                     type="button"
                     onClick={() => toggleVerified(u)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${
-                      u.is_verified_partner
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium ${u.is_verified_partner
                         ? "border-emerald-300 bg-emerald-50 text-emerald-800"
                         : "border-line bg-white text-ink-muted"
-                    }`}
+                      }`}
                   >
                     <BadgeCheck size={13} />
                     {u.is_verified_partner ? "Verified Partner" : "Unverified"}
@@ -89,11 +88,10 @@ export function UserManagementTable({
                     type="button"
                     disabled={u.id === currentUserId}
                     onClick={() => toggleActive(u)}
-                    className={`rounded-full px-3 py-1 text-xs font-medium disabled:opacity-40 ${
-                      u.is_active
+                    className={`rounded-full px-3 py-1 text-xs font-medium disabled:opacity-40 ${u.is_active
                         ? "bg-stone text-ink hover:bg-red-50 hover:text-danger"
                         : "bg-red-50 text-danger"
-                    }`}
+                      }`}
                   >
                     {u.is_active ? "Active" : "Suspended"}
                   </button>

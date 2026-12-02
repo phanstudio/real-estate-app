@@ -12,7 +12,7 @@ export interface PendingAction {
   createdAt: number;
 }
 
-const KEY = "urbanova.pending_action";
+const KEY = "jajarent.pending_action";
 const MAX_AGE_MS = 1000 * 60 * 30; // 30 minutes
 
 export function setPendingAction(action: Omit<PendingAction, "createdAt" | "scrollY"> & { scrollY?: number }): void {

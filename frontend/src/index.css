@@ -8,13 +8,19 @@
   --color-canvas: #ffffff;
   --color-stone: #f6f6f3;
   --color-dashboard: #efefe9;
-  --color-ink: #0a0a0a;
+  --color-ink: #0f1c18;
   --color-ink-muted: #52525b;
   --color-ink-faint: #71717a;
   --color-line: #e4e4df;
   --color-line-strong: #cfcfc8;
 
-  --color-accent: #4f46e5;
+  --color-brand: #023a2f;
+  --color-brand-hover: #034d3e;
+  --color-brand-soft: #e7f2ef;
+  --color-brand-orange: #fe9a4e;
+  --color-brand-orange-deep: #d97226;
+
+  --color-accent: #023a2f;
   --color-verified: #059669;
   --color-amber: #d97706;
   --color-danger: #dc2626;
@@ -53,12 +59,12 @@
   }
 
   ::selection {
-    background: rgba(10, 10, 10, 0.12);
-    color: #0a0a0a;
+    background: rgba(2, 58, 47, 0.14);
+    color: #023a2f;
   }
 
   :focus-visible {
-    outline: 2px solid #0a0a0a;
+    outline: 2px solid #023a2f;
     outline-offset: 2px;
   }
 
@@ -88,7 +94,7 @@
   }
 
   .glass-bento-dark {
-    background: rgba(14, 14, 16, 0.92);
+    background: rgba(2, 58, 47, 0.94);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     border: 1px solid rgba(255, 255, 255, 0.12);
@@ -117,15 +123,16 @@
     justify-content: center;
     gap: 0.5rem;
     border-radius: 0.875rem;
-    background-color: var(--color-ink);
+    background-color: var(--color-brand);
     color: #ffffff;
     font-weight: 500;
-    box-shadow: 0 2px 6px rgba(10, 10, 10, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.12);
-    transition: opacity 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    box-shadow: 0 2px 6px rgba(2, 58, 47, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    transition: background-color 0.16s ease, opacity 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
   }
 
   .btn-primary:hover:not(:disabled) {
-    opacity: 0.92;
+    background-color: var(--color-brand-hover);
+    opacity: 1;
   }
 
   .btn-primary:active:not(:disabled) {
@@ -200,8 +207,8 @@
 
   .input-field:focus {
     outline: none;
-    border-color: var(--color-ink);
-    box-shadow: 0 0 0 3px rgba(10, 10, 10, 0.08);
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgba(2, 58, 47, 0.12);
   }
 
   .skeleton-shimmer {
@@ -212,7 +219,7 @@
       #f3f3ef 100%
     );
     background-size: 200% 100%;
-    animation: urbanova-shimmer 1.6s ease-in-out infinite;
+    animation: jajarent-shimmer 1.6s ease-in-out infinite;
   }
 
   .tabular-nums {
@@ -220,7 +227,7 @@
   }
 }
 
-@keyframes urbanova-shimmer {
+@keyframes jajarent-shimmer {
   0% {
     background-position: 200% 0;
   }

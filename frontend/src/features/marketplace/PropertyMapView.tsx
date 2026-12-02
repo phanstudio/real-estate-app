@@ -49,7 +49,7 @@ function loadGoogleMapsScript(apiKey: string): Promise<void> {
       resolve();
       return;
     }
-    const existing = document.querySelector<HTMLScriptElement>("script[data-urbanova-gmaps='true']");
+    const existing = document.querySelector<HTMLScriptElement>("script[data-jajarent-gmaps='true']");
     if (existing) {
       existing.addEventListener("load", () => resolve());
       existing.addEventListener("error", () => reject(new Error("Google Maps script failed")));
@@ -59,7 +59,7 @@ function loadGoogleMapsScript(apiKey: string): Promise<void> {
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
     script.async = true;
     script.defer = true;
-    script.dataset.urbanovaGmaps = "true";
+    script.dataset.jajarentGmaps = "true";
     script.onload = () => resolve();
     script.onerror = () => reject(new Error("Google Maps script failed"));
     document.head.appendChild(script);
@@ -121,10 +121,10 @@ export function PropertyMapView({
         tileErrors += 1;
         if (tileErrors >= 4 && !cancelled) {
           if (useMapbox) {
-            setProviderNotice("Mapbox tiles unavailable — switched to OpenStreetMap.");
+            setProviderNotice("Mapbox tiles unavailable - switched to OpenStreetMap.");
             setActiveProvider("osm");
           } else {
-            onFallbackToList("Map failed to load — switched to list view.");
+            onFallbackToList("Map failed to load - switched to list view.");
           }
         }
       });
@@ -138,8 +138,8 @@ export function PropertyMapView({
         bounds.push([lat, lng]);
 
         const pricePill = L.divIcon({
-          className: "urbanova-map-pin",
-          html: `<div style="background:#141413;color:#fff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:1.5px solid #fff;">${formatNaira(prop.price_ngn)}</div>`,
+          className: "jajarent-map-pin",
+          html: `<div style="background:#023A2F;color:#fff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:1.5px solid #fff;">${formatNaira(prop.price_ngn)}</div>`,
           iconSize: [96, 26],
           iconAnchor: [48, 13],
         });
@@ -147,10 +147,10 @@ export function PropertyMapView({
         const marker = L.marker([lat, lng], { icon: pricePill }).addTo(leafletMap);
         marker.bindPopup(
           `<div style="min-width:190px;font-family:system-ui,sans-serif;">
-            <strong style="display:block;font-size:13px;color:#141413;">${prop.title}</strong>
+            <strong style="display:block;font-size:13px;color:#023A2F;">${prop.title}</strong>
             <span style="display:block;font-size:11px;color:#666;margin-top:2px;">${prop.area}, ${prop.state}</span>
             <span style="display:block;font-size:13px;font-weight:700;margin-top:4px;">${formatNaira(prop.price_ngn)}</span>
-            <a href="/properties/${prop.slug}" data-prop-slug="${prop.slug}" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:600;color:#141413;text-decoration:underline;">View listing &rarr;</a>
+            <a href="/properties/${prop.slug}" data-prop-slug="${prop.slug}" style="display:inline-block;margin-top:6px;font-size:11px;font-weight:600;color:#023A2F;text-decoration:underline;">View listing &rarr;</a>
           </div>`,
         );
         marker.on("popupopen", (e) => {
@@ -192,7 +192,7 @@ export function PropertyMapView({
     if (activeProvider === "google") {
       const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
       if (!apiKey) {
-        setProviderNotice("Google Maps key not set — using OpenStreetMap.");
+        setProviderNotice("Google Maps key not set - using OpenStreetMap.");
         setActiveProvider("osm");
         return;
       }
@@ -219,14 +219,14 @@ export function PropertyMapView({
         })
         .catch(() => {
           if (!cancelled) {
-            setProviderNotice("Google Maps failed to load — switched to OpenStreetMap.");
+            setProviderNotice("Google Maps failed to load - switched to OpenStreetMap.");
             setActiveProvider("osm");
           }
         });
     } else if (activeProvider === "mapbox") {
       const token = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
       if (!token) {
-        setProviderNotice("Mapbox token not set — using OpenStreetMap.");
+        setProviderNotice("Mapbox token not set - using OpenStreetMap.");
         setActiveProvider("osm");
         return;
       }
@@ -252,7 +252,7 @@ export function PropertyMapView({
         <button
           type="button"
           onClick={() => onFallbackToList("Switched to list view.")}
-          className="mt-3 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white"
+          className="mt-3 rounded-full bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brand-hover"
         >
           Return to List View
         </button>
@@ -277,7 +277,7 @@ export function PropertyMapView({
               setPendingBounds(null);
               onSearchBounds(target);
             }}
-            className="absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-105"
+            className="absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-105 hover:bg-brand-hover"
           >
             <RotateCw size={12} /> Search this map area
           </button>

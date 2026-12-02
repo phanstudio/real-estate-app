@@ -251,7 +251,7 @@ def update_property_listing(
     if actor.role != "admin" and prop.status == "published":
         prop.status = "pending_review"
         prop.submitted_at = now
-        prop.review_notes = "Edited after publishing — awaiting admin re-approval."
+        prop.review_notes = "Edited after publishing - awaiting admin re-approval."
         _log_review(
             session,
             prop.id,

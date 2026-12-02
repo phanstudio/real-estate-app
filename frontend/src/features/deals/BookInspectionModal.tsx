@@ -219,7 +219,7 @@ export function BookInspectionModal({
           </label>
 
           <p className="rounded-xl bg-stone/70 px-3 py-2 text-[11px] text-ink-muted">
-            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "Urbanova Partner"}</strong>. No viewing fee is charged through Urbanova.
+            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "JajaRent Partner"}</strong>. No viewing fee is charged through JajaRent.
           </p>
 
           {error && <p className="text-xs text-danger">{error}</p>}

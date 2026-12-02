@@ -1,6 +1,6 @@
 import type { Property } from "../types";
 
-const CACHE_PREFIX = "urbanova.cache.listings:";
+const CACHE_PREFIX = "jajarent.cache.listings:";
 const DEFAULT_KEY = "latest";
 
 interface CachedEntry<T> {

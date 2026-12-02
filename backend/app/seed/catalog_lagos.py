@@ -103,12 +103,12 @@ LAGOS_SPECS: List[PropertySpec] = [
     _lagos("Victoria Island", "Adeola Odeku Shared Studio Office", "commercial", "commercial_space", 12_000_000, "yearly", 0, 2, 110, "furnished", "governors_consent", True, "u-agent-1", "u-landlord-1"),
     _lagos("Victoria Island", "1004 Estate Renovated 3-Bed Flat", "rent", "apartment", 18_500_000, "yearly", 3, 3, 180, "furnished", "c_of_o", True, "u-agent-1", "u-landlord-1", is_featured=True),
 
-    # --- Ikoyi (3 — rent/shortlet/commercial ONLY to preserve 5-bed buy <= 550M invariant) ---
+    # --- Ikoyi (3 - rent/shortlet/commercial ONLY to preserve 5-bed buy <= 550M invariant) ---
     _lagos("Ikoyi", "Awolowo Road 1-Bed Serviced Loft", "shortlet", "apartment", 480_000, "monthly", 1, 1, 68, "furnished", "c_of_o", True, "u-agent-1", "u-landlord-1"),
     _lagos("Ikoyi", "Parkview Estate 3-Bed Maisonette", "rent", "duplex", 22_000_000, "yearly", 3, 4, 240, "semi_furnished", "c_of_o", True, "u-agent-1", "u-landlord-1", floors=2),
     _lagos("Ikoyi", "Osborne Foreshore 4-Bed Terrace", "rent", "terrace", 35_000_000, "yearly", 4, 4, 300, "unfurnished", "governors_consent", True, "u-agent-1", "u-landlord-1", floors=2),
 
-    # --- Banana Island (2 — executive rent/shortlet only) ---
+    # --- Banana Island (2 - executive rent/shortlet only) ---
     _lagos("Banana Island", "Lagoon View 2-Bed Guest Suite", "shortlet", "apartment", 650_000, "monthly", 2, 2, 120, "furnished", "c_of_o", True, "u-agent-1", "u-landlord-1"),
     _lagos("Banana Island", "Ocean Parade 3-Bed Serviced Flat", "rent", "apartment", 45_000_000, "yearly", 3, 4, 260, "furnished", "governors_consent", True, "u-agent-1", "u-landlord-1"),
 

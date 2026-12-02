@@ -9,4 +9,5 @@ export * from "./FeeBreakdownCard";
 export * from "./TitleBadge";
 export * from "./StatusPill";
 export * from "./MediaUploader";
+export * from "./BrandLogo";
 export * from "./EmptyState";

@@ -723,7 +723,7 @@ def get_similar_properties(
     current_user: Optional[User] = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ):
-    """Returns similar published properties in the same area (or nearby areas) — used when a listing is sold/removed."""
+    """Returns similar published properties in the same area (or nearby areas) - used when a listing is sold/removed."""
     prop = session.exec(
         select(Property).where(or_(Property.id == id_or_slug, Property.slug == id_or_slug))
     ).first()

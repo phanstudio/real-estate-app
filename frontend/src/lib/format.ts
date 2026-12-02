@@ -30,9 +30,9 @@ export function rentPeriodSuffix(period: string): string {
 }
 
 export function formatDate(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   return d.toLocaleDateString("en-NG", {
     day: "numeric",
     month: "short",
@@ -41,9 +41,9 @@ export function formatDate(iso?: string | null): string {
 }
 
 export function formatDateTime(iso?: string | null): string {
-  if (!iso) return "—";
+  if (!iso) return "-";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
+  if (Number.isNaN(d.getTime())) return "-";
   return d.toLocaleString("en-NG", {
     day: "numeric",
     month: "short",

@@ -26,7 +26,7 @@ _POSITIVE_5_COMMENTS = [
     "Clean compound, working inverter backup tested on site, and clear answers on prepaid metering.",
     "Well-organized inspection. The agent walked us through road drainage, parking allocation, and tenancy terms clearly.",
     "Impressive natural light and ventilation in all bedrooms. Photos and floor measurements were spot on.",
-    "Loved how straightforward the viewing was—no time wasted and accurate details on annual service charge coverage.",
+    "Loved how straightforward the viewing was-no time wasted and accurate details on annual service charge coverage.",
     "Verified survey plan and deed copies were shared immediately after the tour. Highly professional experience.",
     "Quiet street with interlocked access right up to the gate. Everything advertised in the summary was present.",
     "Great responsiveness before and after the inspection. Made comparing nearby options very easy.",
@@ -74,7 +74,7 @@ _HELD_SAMPLES: List[Tuple[int, str, str]] = [
 
 _PENDING_MODERATION_COMMENTS = [
     "Clean apartment in a quiet close, though the caretaker only allowed a 15-minute walkthrough.",
-    "Just finished viewing today—good water pressure and spacious kitchen, awaiting landlord confirmation on paint.",
+    "Just finished viewing today-good water pressure and spacious kitchen, awaiting landlord confirmation on paint.",
     "Solid structure and dry compound; title scan was shown on tablet during inspection.",
     "Helpful walkthrough of the block, prepaid meter confirmed and security gate is manned 24/7.",
     "Fair rental price for the street. Parking bay fits one SUV comfortably.",

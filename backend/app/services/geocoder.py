@@ -50,7 +50,7 @@ def _query_photon(query: str, limit: int = 5) -> List[Dict[str, Any]]:
     encoded = urllib.parse.quote(f"{query}, Nigeria")
     # Bounding box covering Nigeria (lon_min, lat_min, lon_max, lat_max)
     url = f"https://photon.komoot.io/api/?q={encoded}&bbox=2.6,4.2,14.7,13.9&limit={limit}"
-    req = urllib.request.Request(url, headers={"User-Agent": "UrbanovaRealEstate/2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "JajaRentRealEstate/2.0"})
     with urllib.request.urlopen(req, timeout=3) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
 
@@ -100,7 +100,7 @@ def _query_google(query: str, api_key: str, limit: int = 5) -> List[Dict[str, An
         f"https://maps.googleapis.com/maps/api/geocode/json"
         f"?address={encoded}&components=country:NG&key={urllib.parse.quote(api_key)}"
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "UrbanovaRealEstate/2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "JajaRentRealEstate/2.0"})
     with urllib.request.urlopen(req, timeout=3) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
 
@@ -148,7 +148,7 @@ def _query_mapbox(query: str, token: str, limit: int = 5) -> List[Dict[str, Any]
         f"https://api.mapbox.com/geocoding/v5/mapbox.places/{encoded}.json"
         f"?country=ng&limit={limit}&access_token={urllib.parse.quote(token)}"
     )
-    req = urllib.request.Request(url, headers={"User-Agent": "UrbanovaRealEstate/2.0"})
+    req = urllib.request.Request(url, headers={"User-Agent": "JajaRentRealEstate/2.0"})
     with urllib.request.urlopen(req, timeout=3) as resp:
         data = json.loads(resp.read().decode("utf-8", errors="ignore"))
 
@@ -348,7 +348,7 @@ def reverse_geocode_coords(
     """Resolves coordinates to Nigerian state/city/area/address via Photon with local Location fallback."""
     try:
         url = f"https://photon.komoot.io/reverse?lon={lng}&lat={lat}"
-        req = urllib.request.Request(url, headers={"User-Agent": "UrbanovaRealEstate/2.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "JajaRentRealEstate/2.0"})
         with urllib.request.urlopen(req, timeout=3) as resp:
             data = json.loads(resp.read().decode("utf-8", errors="ignore"))
         features = data.get("features") or []

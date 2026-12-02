@@ -48,10 +48,10 @@ export function TransactionDetailDrawer({
                 Counterparties & Admin
               </p>
               <p className="mt-1 text-xs text-ink">
-                Landlord: <strong>{transaction.landlord?.name ?? "—"}</strong>
+                Landlord: <strong>{transaction.landlord?.name ?? "-"}</strong>
               </p>
               <p className="text-xs text-ink">
-                Agent: <strong>{transaction.agent?.name ?? "—"}</strong>
+                Agent: <strong>{transaction.agent?.name ?? "-"}</strong>
               </p>
               <p className="mt-1 text-xs text-emerald-700">
                 Confirmed by Admin: <strong>{transaction.confirmed_by_admin?.name}</strong>

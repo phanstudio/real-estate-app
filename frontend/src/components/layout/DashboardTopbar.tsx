@@ -28,7 +28,7 @@ export function DashboardTopbar() {
         {hasPermission("properties.create_draft") && (
           <Link
             to="/studio/properties/new"
-            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-white hover:opacity-90"
+            className="inline-flex items-center gap-1.5 rounded-full bg-brand px-3.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
           >
             <Plus size={14} /> Add Draft
           </Link>

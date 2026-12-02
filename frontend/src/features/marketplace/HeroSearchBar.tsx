@@ -46,7 +46,7 @@ export function HeroSearchBar() {
 
   function handleNearMe() {
     if (!navigator.geolocation) {
-      setNearMeNote("Location is unavailable in this browser — pick a popular area below.");
+      setNearMeNote("Location is unavailable in this browser - pick a popular area below.");
       return;
     }
     setLocating(true);
@@ -61,7 +61,7 @@ export function HeroSearchBar() {
             setLocationOverride({ area: res.match.area, state: res.match.state });
             setNearMeNote(`Nearest listed area: ${res.match.area}, ${res.match.state}`);
           } else {
-            setNearMeNote("Could not match a nearby area — pick one below.");
+            setNearMeNote("Could not match a nearby area - pick one below.");
           }
         } catch {
           setNearMeNote("Could not resolve nearby area right now.");
@@ -71,7 +71,7 @@ export function HeroSearchBar() {
       },
       () => {
         setLocating(false);
-        setNearMeNote("Location permission declined — pick an area from our list.");
+        setNearMeNote("Location permission declined - pick an area from our list.");
       },
       { timeout: 6000 },
     );
@@ -170,7 +170,7 @@ export function HeroSearchBar() {
         <div className="flex items-end lg:col-span-2">
           <button
             type="submit"
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-ink px-5 text-sm font-medium text-white transition-opacity hover:opacity-90"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-5 text-sm font-medium text-white transition-colors hover:bg-brand-hover"
           >
             <Search size={15} /> Search
           </button>

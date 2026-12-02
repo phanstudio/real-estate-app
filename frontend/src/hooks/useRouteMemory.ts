@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 
-const SCROLL_PREFIX = "urbanova.scroll:";
-const LAST_ROUTE_KEY = "urbanova.last_route";
+const SCROLL_PREFIX = "jajarent.scroll:";
+const LAST_ROUTE_KEY = "jajarent.last_route";
 
 export function getSavedLastRoute(): string | null {
   try {

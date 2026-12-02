@@ -16,12 +16,12 @@ import { setPendingAction, consumePendingAction } from "../../lib/pending-action
 import { getPrimaryLocationHint, setLocationOverride } from "../../lib/search-clues";
 import type { Property, RecommendationsResponse } from "../../types";
 
-const INTENT_TABS = [
-  { key: "all", label: "All" },
-  { key: "buy", label: "Buy" },
-  { key: "rent", label: "Rent" },
-  { key: "shortlet", label: "Shortlet" },
-  { key: "land", label: "Land" },
+const INTENT_TABS: { key: string; label: string }[] = [
+  // { key: "all", label: "All" },
+  // { key: "buy", label: "Buy" },
+  // { key: "rent", label: "Rent" },
+  // { key: "shortlet", label: "Shortlet" },
+  // { key: "land", label: "Land" },
 ];
 
 export function HomePage() {
@@ -111,7 +111,7 @@ export function HomePage() {
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
             <span className="flex items-center gap-2 font-medium">
               <WifiOff size={14} />
-              Offline or slow connection — showing cached listings where available.
+              Offline or slow connection - showing cached listings where available.
             </span>
             <button
               type="button"
@@ -160,7 +160,7 @@ export function HomePage() {
                 className={cn(
                   "rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
                   intentTab === t.key
-                    ? "border-ink bg-ink text-white"
+                    ? "border-brand bg-brand text-white"
                     : "border-line bg-white text-ink-muted hover:text-ink",
                 )}
               >

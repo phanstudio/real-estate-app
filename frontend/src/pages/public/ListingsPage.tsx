@@ -95,17 +95,17 @@ export function ListingsPage() {
     if (action.type === "create_alert") {
       propertiesApi
         .createAlert({ filters: (action.payload?.filters as Record<string, unknown>) ?? {} })
-        .then(() => setViewNotice("Signed in — your search alert is confirmed!"))
-        .catch(() => {});
+        .then(() => setViewNotice("Signed in - your search alert is confirmed!"))
+        .catch(() => { });
     } else if (action.type === "save_property" && typeof action.payload?.propertyId === "string") {
       const pid = action.payload.propertyId;
       propertiesApi
         .saveProperty(pid)
         .then(() => {
           setItems((prev) => prev.map((p) => (p.id === pid ? { ...p, is_saved: true } : p)));
-          setViewNotice("Signed in — listing saved to your Customer Portal!");
+          setViewNotice("Signed in - listing saved to your Customer Portal!");
         })
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [user]);
 
@@ -167,7 +167,7 @@ export function ListingsPage() {
       {offlineBanner && (
         <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900">
           <span className="flex items-center gap-2 font-medium">
-            <WifiOff size={14} /> Offline or slow connection — showing cached listings. Your filters are preserved.
+            <WifiOff size={14} /> Offline or slow connection - showing cached listings. Your filters are preserved.
           </span>
           <button
             type="button"

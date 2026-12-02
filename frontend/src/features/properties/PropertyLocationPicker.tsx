@@ -18,8 +18,8 @@ const NIGERIA_CENTER: [number, number] = [9.0765, 7.3986];
 
 function createPinIcon() {
   return L.divIcon({
-    className: "urbanova-draft-pin",
-    html: `<div style="width:28px;height:28px;border-radius:999px;background:#141413;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:999px;background:#fff;"></div></div>`,
+    className: "jajarent-draft-pin",
+    html: `<div style="width:28px;height:28px;border-radius:999px;background:#023A2F;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;"><div style="width:8px;height:8px;border-radius:999px;background:#FE9A4E;"></div></div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
   });
@@ -193,7 +193,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
         .then((res) => {
           if (active) setSearchResults(res.places);
         })
-        .catch(() => {})
+        .catch(() => { })
         .finally(() => {
           if (active) setSearching(false);
         });
@@ -219,7 +219,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
         .then((res) => {
           if (active) setRemoteAreaSuggestions(res.places);
         })
-        .catch(() => {});
+        .catch(() => { });
     }, 220);
     return () => {
       active = false;
@@ -469,10 +469,10 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
         });
         setStatusNote(`Map pinned to ${top.label}`);
       } else {
-        setStatusNote("Could not auto-locate street — click directly on the map to drop the pin.");
+        setStatusNote("Could not auto-locate street - click directly on the map to drop the pin.");
       }
     } catch {
-      setStatusNote("Could not resolve street right now — click the map to drop a pin.");
+      setStatusNote("Could not resolve street right now - click the map to drop a pin.");
     } finally {
       setLocatingAddress(false);
     }
@@ -622,7 +622,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                     <p className="px-3 py-3 text-xs text-ink-muted">
                       {searching
                         ? "Searching states, LGAs, estates & streets..."
-                        : "No matches yet — keep typing or enter custom fields below."}
+                        : "No matches yet - keep typing or enter custom fields below."}
                     </p>
                   )
                 ) : (
@@ -673,7 +673,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                     onUpdateRef.current({ latitude: st.latitude, longitude: st.longitude });
                   }
                 })
-                .catch(() => {});
+                .catch(() => { });
             }
           }}
           placeholder="Select Nigerian state..."
@@ -762,7 +762,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                         });
                       }
                     })
-                    .catch(() => {});
+                    .catch(() => { });
                   setAreaOpen(false);
                 }}
                 className="flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-ink hover:bg-stone"
@@ -852,7 +852,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
           />
         ) : (
           <div className="flex items-center justify-between rounded-xl border border-line bg-white px-3.5 py-3 text-xs text-ink-muted">
-            <span>Map preview unavailable offline — coordinates are still saved with your draft.</span>
+            <span>Map preview unavailable offline - coordinates are still saved with your draft.</span>
           </div>
         )}
 

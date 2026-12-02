@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { ArrowRight, Building2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { JajaRentMark } from "../../components/ui";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";
 import { peekPendingAction } from "../../lib/pending-action";
 
 const DEMO_ACCOUNTS = [
-  { label: "Customer", email: "customer@urbanova.ng" },
-  { label: "Agent", email: "agent@urbanova.ng" },
-  { label: "Landlord", email: "landlord@urbanova.ng" },
-  { label: "Admin", email: "admin@urbanova.ng" },
+  { label: "Customer", email: "customer@jajarent.ng" },
+  { label: "Agent", email: "agent@jajarent.ng" },
+  { label: "Landlord", email: "landlord@jajarent.ng" },
+  { label: "Admin", email: "admin@jajarent.ng" },
 ];
 
 
@@ -20,8 +21,8 @@ export function LoginPage() {
   const pending = peekPendingAction();
   const from = (location.state as { from?: string } | null)?.from || pending?.returnTo;
 
-  const [email, setEmail] = useState(pending ? "customer@urbanova.ng" : "admin@urbanova.ng");
-  const [password, setPassword] = useState("urbanova2026");
+  const [email, setEmail] = useState(pending ? "customer@jajarent.ng" : "admin@jajarent.ng");
+  const [password, setPassword] = useState("jajarent2026");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,12 +44,10 @@ export function LoginPage() {
     <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-md flex-col justify-center px-4 py-12">
       <div className="surface-elevated rounded-3xl bg-white p-7">
         <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
-            <Building2 size={18} />
-          </span>
+          <JajaRentMark size={40} className="shrink-0" />
           <div>
             <h1 className="font-display text-xl font-semibold tracking-tight text-ink">
-              Sign in to Urbanova
+              Sign in to JajaRent
             </h1>
             <p className="text-xs text-ink-muted">
               Access your saved homes, viewings, or partner studio
@@ -106,7 +105,7 @@ export function LoginPage() {
         <div className="mt-6 border-t border-line pt-4">
           <div className="mb-2 flex items-center justify-between text-[11px] text-ink-faint">
             <span>Demo workspace switcher</span>
-            <span className="font-mono">pw: urbanova2026</span>
+            <span className="font-mono">pw: jajarent2026</span>
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {DEMO_ACCOUNTS.map((acc) => {
@@ -117,12 +116,12 @@ export function LoginPage() {
                   type="button"
                   onClick={() => {
                     setEmail(acc.email);
-                    setPassword("urbanova2026");
+                    setPassword("jajarent2026");
                   }}
                   className={cn(
                     "rounded-xl border px-2 py-1.5 text-xs font-medium transition-colors",
                     active
-                      ? "border-ink bg-ink text-white"
+                      ? "border-brand bg-brand text-white"
                       : "border-line bg-stone/60 text-ink-muted hover:border-line-strong hover:text-ink",
                   )}
                 >
@@ -134,7 +133,7 @@ export function LoginPage() {
         </div>
 
         <p className="mt-5 text-center text-xs text-ink-muted">
-          New to Urbanova?{" "}
+          New to JajaRent?{" "}
           <Link
             to="/register"
             state={from ? { from } : undefined}

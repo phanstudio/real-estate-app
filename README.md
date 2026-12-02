@@ -1,4 +1,4 @@
-# Urbanova Estates — Nigerian Real Estate Platform
+# JajaRent — Nigeri-n Real Estate Platform
 
 A modern, architectural Nigerian real estate marketplace and multi-role management platform built with **React 19 + TypeScript + Tailwind CSS v4** and **FastAPI + SQLModel**.
 
@@ -29,14 +29,14 @@ npm install
 npm run dev
 ```
 
-## Demo Accounts (`password: urbanova2026`)
+## Demo Accounts (`password: jajarent2026`)
 
 | Role | Email | Default Route |
 | :--- | :--- | :--- |
-| **Admin** | `admin@urbanova.ng` | `/admin` |
-| **Landlord** | `landlord@urbanova.ng` | `/studio` |
-| **Agent** | `agent@urbanova.ng` | `/studio` |
-| **Customer** | `customer@urbanova.ng` | `/account` |
+| **Admin** | `admin@jajarent.ng` | `/admin` |
+| **Landlord** | `landlord@jajarent.ng` | `/studio` |
+| **Agent** | `agent@jajarent.ng` | `/studio` |
+| **Customer** | `customer@jajarent.ng` | `/account` |
 
 ---
 

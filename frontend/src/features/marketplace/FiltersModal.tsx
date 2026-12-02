@@ -98,11 +98,11 @@ export function FiltersModal({
             (draft.min_price !== undefined &&
               draft.max_price !== undefined &&
               draft.min_price > draft.max_price)) && (
-            <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
-              <ArrowLeftRight size={12} className="shrink-0" />
-              Min &amp; max are backwards — we&apos;ll automatically swap them when applied.
-            </p>
-          )}
+              <p className="flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-[11px] font-medium text-amber-900">
+                <ArrowLeftRight size={12} className="shrink-0" />
+                Min &amp; max are backwards - we&apos;ll automatically swap them when applied.
+              </p>
+            )}
         </div>
 
         {/* Bedrooms */}

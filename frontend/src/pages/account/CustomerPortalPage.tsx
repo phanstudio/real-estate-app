@@ -46,8 +46,8 @@ export function CustomerPortalPage() {
   const [toast, setToast] = useState("");
 
   function load() {
-    offersApi.list().then(setOffers).catch(() => {});
-    transactionsApi.listMine().then(setTxns).catch(() => {});
+    offersApi.list().then(setOffers).catch(() => { });
+    transactionsApi.listMine().then(setTxns).catch(() => { });
     inspectionsApi
       .list()
       .then((rows) => {
@@ -58,10 +58,10 @@ export function CustomerPortalPage() {
           if (match) setRebookInsp(match);
         }
       })
-      .catch(() => {});
-    propertiesApi.listSaved().then(setSaved).catch(() => {});
-    propertiesApi.listAlerts().then(setAlerts).catch(() => {});
-    reviewsApi.listPendingPrompts().then(setPrompts).catch(() => {});
+      .catch(() => { });
+    propertiesApi.listSaved().then(setSaved).catch(() => { });
+    propertiesApi.listAlerts().then(setAlerts).catch(() => { });
+    reviewsApi.listPendingPrompts().then(setPrompts).catch(() => { });
   }
 
   useEffect(() => {
@@ -305,7 +305,7 @@ export function CustomerPortalPage() {
                   {i.priority_rebook_eligible && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                       <p className="flex items-center gap-1.5 font-semibold">
-                        <AlertTriangle size={13} /> We&apos;re sorry — this viewing was{" "}
+                        <AlertTriangle size={13} /> We&apos;re sorry - this viewing was{" "}
                         {i.is_no_show ? "missed" : "cancelled"} by the agent.
                       </p>
                       {i.cancellation_reason && (

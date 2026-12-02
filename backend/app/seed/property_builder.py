@@ -220,7 +220,7 @@ def _build_description(spec: PropertySpec, street: str) -> str:
     return (
         f"Set within a serene residential pocket off {street} in {spec.area}, {spec.city}, this {furn_label} "
         f"{spec.area_sqm} m² home offers balanced room proportions, steady water supply, prepaid metering, "
-        f"and transparent fee documentation inspected by Urbanova."
+        f"and transparent fee documentation inspected by JajaRent."
     )
 
 
@@ -338,7 +338,7 @@ def build_catalog_properties(specs: List[PropertySpec], now: datetime) -> List[P
                 images=images,
                 gallery=gallery,
                 title_document_type=spec.title_document_type,
-                title_document_url="https://urbanova.ng/docs/sample-title.pdf" if spec.title_verified else None,
+                title_document_url="https://jajarent.ng/docs/sample-title.pdf" if spec.title_verified else None,
                 title_verified=spec.title_verified,
                 created_by_id=spec.agent_id,
                 landlord_id=spec.landlord_id,

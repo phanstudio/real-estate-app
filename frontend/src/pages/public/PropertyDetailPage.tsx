@@ -69,7 +69,7 @@ export function PropertyDetailPage() {
           .then((res) => {
             if (active) setReviewsSummary(res);
           })
-          .catch(() => {});
+          .catch(() => { });
         const partnerId = detail.agent_id || detail.landlord_id || detail.created_by_id;
         if (partnerId) {
           reviewsApi
@@ -77,7 +77,7 @@ export function PropertyDetailPage() {
             .then((res) => {
               if (active) setAgentReviews(res);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
         if (detail.status === "sold" || detail.status === "rented") {
           propertiesApi
@@ -85,7 +85,7 @@ export function PropertyDetailPage() {
             .then((rows) => {
               if (active) setSimilar(rows);
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       })
       .catch(() => {
@@ -97,7 +97,7 @@ export function PropertyDetailPage() {
           .then((rows) => {
             if (active) setSimilar(rows);
           })
-          .catch(() => {});
+          .catch(() => { });
       });
     return () => {
       active = false;
@@ -117,9 +117,9 @@ export function PropertyDetailPage() {
         .saveProperty(property.id)
         .then(() => {
           setSaved(true);
-          setToast("Signed in — listing saved to your Customer Portal!");
+          setToast("Signed in - listing saved to your Customer Portal!");
         })
-        .catch(() => {});
+        .catch(() => { });
     } else if (action.type === "open_booking" && hasPermission("inspections.book")) {
       requestAnimationFrame(() => setInspectOpen(true));
     } else if (action.type === "open_offer" && hasPermission("offers.create")) {
@@ -138,7 +138,7 @@ export function PropertyDetailPage() {
                 This listing has been removed or is no longer available
               </h1>
               <p className="mt-1 text-sm text-ink-muted">
-                Don&apos;t worry — here are verified similar properties currently available.
+                Don&apos;t worry - here are verified similar properties currently available.
               </p>
               <Link
                 to="/properties"
@@ -351,9 +351,8 @@ export function PropertyDetailPage() {
             <span className="inline-flex items-center gap-1 font-medium text-ink">
               <Star size={13} className="fill-amber-400 text-amber-400" />
               {agentReviews && agentReviews.average_rating !== null && agentReviews.total_reviews > 0
-                ? `${agentReviews.average_rating.toFixed(1)} · ${agentReviews.total_reviews} ${
-                    agentReviews.total_reviews === 1 ? "review" : "reviews"
-                  }`
+                ? `${agentReviews.average_rating.toFixed(1)} · ${agentReviews.total_reviews} ${agentReviews.total_reviews === 1 ? "review" : "reviews"
+                }`
                 : "New listing"}
             </span>
             <span>·</span>
@@ -418,7 +417,7 @@ export function PropertyDetailPage() {
               <div>
                 <div className="flex items-center gap-1.5">
                   <p className="text-sm font-semibold text-ink">
-                    Listed by {partner?.agency_name || partner?.name || "Urbanova Partner"}
+                    Listed by {partner?.agency_name || partner?.name || "JajaRent Partner"}
                   </p>
                   {partner?.is_verified_partner && (
                     <BadgeCheck size={15} className="text-emerald-600" />

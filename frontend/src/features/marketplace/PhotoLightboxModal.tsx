@@ -338,7 +338,7 @@ export function PhotoLightboxModal({
       >
         <img
           src={getPhotoMainUrl(current)}
-          alt={current.caption || `${title} — ${current.section}`}
+          alt={current.caption || `${title} - ${current.section}`}
           className="max-h-full max-w-full rounded-lg object-contain select-none"
         />
 

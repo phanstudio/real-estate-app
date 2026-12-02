@@ -54,14 +54,14 @@ export function ServicesAccordion() {
               className={cn(
                 "cursor-pointer overflow-hidden rounded-3xl border transition-all duration-300",
                 isOpen
-                  ? "flex-1 border-ink bg-ink p-7 text-white"
+                  ? "flex-1 border-brand bg-brand p-7 text-white"
                   : "border-line bg-stone p-6 text-ink hover:bg-stone/80 lg:w-28",
               )}
             >
               {isOpen ? (
                 <div className="flex h-full flex-col justify-between">
                   <div>
-                    <span className="font-mono text-xs text-white/60">{svc.num}</span>
+                    <span className="font-mono text-xs text-brand-orange">{svc.num}</span>
                     <h3 className="mt-2 text-2xl font-semibold">{svc.title}</h3>
                     <p className="mt-3 max-w-lg text-sm leading-relaxed text-white/75">
                       {svc.body}
@@ -69,7 +69,7 @@ export function ServicesAccordion() {
                   </div>
                   <Link
                     to={svc.to}
-                    className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-stone"
+                    className="mt-6 inline-flex w-fit items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-brand hover:bg-brand-soft"
                   >
                     Explore <ArrowUpRight size={14} />
                   </Link>

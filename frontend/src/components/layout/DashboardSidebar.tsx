@@ -9,12 +9,12 @@ import {
   ReceiptText,
   ShieldAlert,
   ShieldCheck,
-  Store,
   Users,
 } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";
+import { JajaRentBrand } from "../ui";
 
 interface NavItem {
   label: string;
@@ -60,18 +60,8 @@ export function DashboardSidebar() {
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 self-start flex-col border-r border-black/[0.08] bg-white/75 backdrop-blur-xl lg:flex">
       <div className="flex shrink-0 items-center justify-between px-5 pt-5 pb-4">
-        <Link to="/" className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-ink text-white">
-            <Building2 size={18} />
-          </span>
-          <div className="leading-none">
-            <span className="font-display text-sm font-bold tracking-tight text-ink">
-              URBANOVA
-            </span>
-            <span className="block text-[10px] uppercase tracking-[0.16em] text-ink-faint">
-              {user?.role ?? "Workspace"}
-            </span>
-          </div>
+        <Link to="/" className="flex items-center">
+          <JajaRentBrand size={36} subtitle={user?.role ?? "Workspace"} />
         </Link>
       </div>
 
@@ -98,7 +88,7 @@ export function DashboardSidebar() {
                         cn(
                           "flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm transition-colors",
                           isActive
-                            ? "bg-ink font-medium text-white shadow-sm"
+                            ? "bg-brand font-medium text-white shadow-sm"
                             : "text-ink-muted hover:bg-black/5 hover:text-ink",
                         )
                       }

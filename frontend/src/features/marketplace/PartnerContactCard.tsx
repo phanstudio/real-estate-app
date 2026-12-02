@@ -167,7 +167,7 @@ export function PartnerContactCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-xs font-semibold text-ink">
-              {partner?.agency_name || partner?.name || "Urbanova Partner"}
+              {partner?.agency_name || partner?.name || "JajaRent Partner"}
             </p>
             {partner?.is_verified_partner && (
               <BadgeCheck size={14} className="shrink-0 text-emerald-600" />

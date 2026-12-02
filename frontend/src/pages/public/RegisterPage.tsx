@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { ArrowRight, Briefcase, Building2, Home, KeyRound } from "lucide-react";
+import { ArrowRight, Briefcase, Home, KeyRound } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { JajaRentMark } from "../../components/ui";
 import { useAuth } from "../../lib/auth-context";
 import { cn } from "../../lib/format";
 import { peekPendingAction } from "../../lib/pending-action";
@@ -74,15 +75,13 @@ export function RegisterPage() {
     <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-lg flex-col justify-center px-4 py-12">
       <div className="surface-elevated rounded-3xl bg-white p-7">
         <div className="mb-5 flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-ink text-white">
-            <Building2 size={18} />
-          </span>
+          <JajaRentMark size={40} className="shrink-0" />
           <div>
             <h1 className="font-display text-xl font-semibold tracking-tight text-ink">
-              Create your Urbanova account
+              Create your JajaRent account
             </h1>
             <p className="text-xs text-ink-muted">
-              Choose how you&apos;ll use Urbanova — takes less than a minute
+              Choose how you&apos;ll use JajaRent - takes less than a minute
             </p>
           </div>
         </div>
@@ -102,13 +101,13 @@ export function RegisterPage() {
                     className={cn(
                       "flex flex-col items-start rounded-2xl border p-3 text-left transition-all",
                       selected
-                        ? "border-ink bg-stone/90 ring-1 ring-ink"
+                        ? "border-brand bg-brand-soft/45 ring-1 ring-brand"
                         : "border-line bg-white hover:border-line-strong hover:bg-stone/40",
                     )}
                   >
                     <Icon
                       size={16}
-                      className={cn("mb-1.5", selected ? "text-ink" : "text-ink-muted")}
+                      className={cn("mb-1.5", selected ? "text-brand" : "text-ink-muted")}
                     />
                     <span className="text-xs font-semibold text-ink">{card.title}</span>
                     <span className="mt-0.5 text-[11px] leading-snug text-ink-muted">

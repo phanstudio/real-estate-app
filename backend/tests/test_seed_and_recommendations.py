@@ -149,7 +149,7 @@ class SeedAndRecommendationsTests(unittest.TestCase):
         self.assertLessEqual(agent6_revs["average_rating"], 3.2)
 
         # Admin moderation queue exposes pending_moderation + held items
-        admin_h = self._headers("admin@urbanova.ng")
+        admin_h = self._headers("admin@jajarent.ng")
         queue = self.client.get("/api/reviews/admin/queue", headers=admin_h)
         self.assertEqual(queue.status_code, 200)
         q_statuses = Counter(item["moderation_status"] for item in queue.json())
@@ -168,18 +168,18 @@ class SeedAndRecommendationsTests(unittest.TestCase):
 
     def test_recommendation_system_across_all_personas_and_price_tiers(self) -> None:
         persona_expectations = [
-            ("tolu.balogun@urbanova.ng", "recent_search", "Yaba", "Lagos"),
-            ("halima.yusuf@urbanova.ng", "recent_search", "Gwarinpa", "Abuja (FCT)"),
-            ("kelechi.nwachukwu@urbanova.ng", "recent_search", "Lekki Phase 1", "Lagos"),
-            ("funmi.adebayo@urbanova.ng", "saved_listings", "Surulere", "Lagos"),
-            ("tamuno.briggs@urbanova.ng", "saved_listings", "Old GRA", "Rivers"),
-            ("yetunde.salami@urbanova.ng", "search_alerts", "Ajah", "Lagos"),
-            ("babatunde.lawal@urbanova.ng", "search_alerts", "Bodija", "Oyo"),
-            ("chiamaka.obi@urbanova.ng", "past_activity", "Independence Layout", "Enugu"),
-            ("musa.garba@urbanova.ng", "profile", "Nassarawa GRA", "Kano"),
-            ("olumide.akindele@urbanova.ng", "profile", "Ibara GRA", "Ogun"),
-            ("ruth.danladi@urbanova.ng", "profile", "Jabi", "Abuja (FCT)"),
-            ("adeola.fashola@urbanova.ng", "profile", "Ikeja GRA", "Lagos"),
+            ("tolu.balogun@jajarent.ng", "recent_search", "Yaba", "Lagos"),
+            ("halima.yusuf@jajarent.ng", "recent_search", "Gwarinpa", "Abuja (FCT)"),
+            ("kelechi.nwachukwu@jajarent.ng", "recent_search", "Lekki Phase 1", "Lagos"),
+            ("funmi.adebayo@jajarent.ng", "saved_listings", "Surulere", "Lagos"),
+            ("tamuno.briggs@jajarent.ng", "saved_listings", "Old GRA", "Rivers"),
+            ("yetunde.salami@jajarent.ng", "search_alerts", "Ajah", "Lagos"),
+            ("babatunde.lawal@jajarent.ng", "search_alerts", "Bodija", "Oyo"),
+            ("chiamaka.obi@jajarent.ng", "past_activity", "Independence Layout", "Enugu"),
+            ("musa.garba@jajarent.ng", "profile", "Nassarawa GRA", "Kano"),
+            ("olumide.akindele@jajarent.ng", "profile", "Ibara GRA", "Ogun"),
+            ("ruth.danladi@jajarent.ng", "profile", "Jabi", "Abuja (FCT)"),
+            ("adeola.fashola@jajarent.ng", "profile", "Ikeja GRA", "Lagos"),
         ]
 
         for email, exp_source, exp_area, exp_state in persona_expectations:

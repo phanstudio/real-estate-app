@@ -16,12 +16,12 @@ class Settings(BaseSettings):
     cors_origins: List[str] = ["*"]
     cors_allow_credentials: bool = False
 
-    app_name: str = "Urbanova Real Estate API"
+    app_name: str = "JajaRent Real Estate API"
     app_version: str = "2.0.0"
 
     # Optional Resend Email API (no SMS)
     resend_api_key: Optional[str] = None
-    resend_from_email: str = "notifications@urbanova.ng"
+    resend_from_email: str = "notifications@jajarent.ng"
 
     # Optional Firebase Cloud Messaging (FCM) service account JSON string or file path
     firebase_credentials_json: Optional[str] = None

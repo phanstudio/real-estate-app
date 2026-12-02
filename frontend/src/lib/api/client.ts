@@ -1,6 +1,6 @@
 const API_BASE = import.meta.env.VITE_API_URL ?? "http://127.0.0.1:8001";
 const CDN_BASE = import.meta.env.VITE_CDN_URL ?? API_BASE;
-const TOKEN_KEY = "urbanova.token";
+const TOKEN_KEY = "jajarent.token";
 
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);

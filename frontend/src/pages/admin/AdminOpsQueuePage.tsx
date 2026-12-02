@@ -193,7 +193,7 @@ export function AdminOpsQueuePage() {
                                     decision: "keep",
                                     notes: notesByCase[c.id] ?? "",
                                   });
-                                  setToast("Dispute resolved — review kept published.");
+                                  setToast("Dispute resolved - review kept published.");
                                   await load();
                                 }}
                                 className="rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-900"
@@ -207,7 +207,7 @@ export function AdminOpsQueuePage() {
                                     decision: "remove",
                                     notes: notesByCase[c.id] ?? "",
                                   });
-                                  setToast("Dispute resolved — review removed.");
+                                  setToast("Dispute resolved - review removed.");
                                   await load();
                                 }}
                                 className="rounded-full bg-danger px-3 py-1.5 text-xs font-medium text-white"
@@ -252,7 +252,7 @@ export function AdminOpsQueuePage() {
                     ) : (
                       <p className="text-xs font-medium text-emerald-800">
                         Resolved: <span className="capitalize">{c.outcome?.replaceAll("_", " ")}</span>
-                        {c.resolution_notes ? ` — ${c.resolution_notes}` : ""}
+                        {c.resolution_notes ? ` - ${c.resolution_notes}` : ""}
                       </p>
                     )}
                   </div>
@@ -321,7 +321,7 @@ export function AdminOpsQueuePage() {
         </div>
 
         <div className="lg:col-span-5">
-          <GlassBentoCard title="Agent Record (Ops Only — Private)" icon={<AlertTriangle size={15} />}>
+          <GlassBentoCard title="Agent Record (Ops Only - Private)" icon={<AlertTriangle size={15} />}>
             {!selectedRecord ? (
               <p className="text-xs text-ink-muted">
                 Select &ldquo;Inspect Agent Record&rdquo; on any case to view their private cancellation logs, reasons, and notice given.

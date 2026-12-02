@@ -65,7 +65,7 @@ export function PriorityRebookModal({
     <Modal
       open={Boolean(inspection)}
       onClose={onClose}
-      title="Priority Rebook — Pick Earliest Slot"
+      title="Priority Rebook - Pick Earliest Slot"
       subtitle={
         inspection
           ? `We're sorry for the cancellation on ${inspection.property?.title ?? "your viewing"}. Earliest slots are held for you.`
@@ -80,11 +80,10 @@ export function PriorityRebookModal({
               setAgentChoice("same");
               setSelectedIdx(0);
             }}
-            className={`rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors ${
-              agentChoice === "same"
+            className={`rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors ${agentChoice === "same"
                 ? "border-ink bg-ink text-white"
                 : "border-line bg-white text-ink-muted hover:text-ink"
-            }`}
+              }`}
           >
             Same Agent
           </button>
@@ -94,11 +93,10 @@ export function PriorityRebookModal({
               setAgentChoice("new");
               setSelectedIdx(0);
             }}
-            className={`rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors ${
-              agentChoice === "new"
+            className={`rounded-2xl border px-3 py-2.5 text-xs font-medium transition-colors ${agentChoice === "new"
                 ? "border-ink bg-ink text-white"
                 : "border-line bg-white text-ink-muted hover:text-ink"
-            }`}
+              }`}
           >
             New Verified Agent
           </button>
@@ -108,7 +106,7 @@ export function PriorityRebookModal({
           <p className="py-6 text-center text-xs text-ink-muted">Loading held priority slots...</p>
         ) : filteredSlots.length === 0 ? (
           <p className="rounded-2xl bg-stone p-4 text-xs text-ink-muted">
-            No held slots available in this option — try switching between Same Agent and New Verified Agent.
+            No held slots available in this option - try switching between Same Agent and New Verified Agent.
           </p>
         ) : (
           <div className="max-h-64 space-y-2 overflow-y-auto">
@@ -119,11 +117,10 @@ export function PriorityRebookModal({
                   key={`${slot.host_id}-${slot.scheduled_at}`}
                   type="button"
                   onClick={() => setSelectedIdx(idx)}
-                  className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition-colors ${
-                    isSelected
+                  className={`flex w-full items-center justify-between rounded-2xl border p-3.5 text-left transition-colors ${isSelected
                       ? "border-ink bg-stone/80"
                       : "border-line bg-white hover:bg-stone/40"
-                  }`}
+                    }`}
                 >
                   <div>
                     <p className="flex items-center gap-1.5 text-xs font-semibold text-ink">

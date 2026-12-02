@@ -183,10 +183,10 @@ def dismiss_review_prompt(
     prompt.dismiss_count += 1
     if prompt.dismiss_count == 1:
         prompt.remind_after = datetime.utcnow() + timedelta(days=2)
-        message = "No problem — we'll remind you once more in a couple of days."
+        message = "No problem - we'll remind you once more in a couple of days."
     else:
         prompt.remind_after = None
-        message = "Got it — we won't ask about this viewing again."
+        message = "Got it - we won't ask about this viewing again."
     session.add(prompt)
     session.commit()
     return {"dismiss_count": prompt.dismiss_count, "message": message}
@@ -220,7 +220,7 @@ def create_review(
     if not completed_viewing and not closed_deal:
         raise HTTPException(
             status_code=403,
-            detail="Only verified customers with a completed viewing or closed deal can leave a review. If you attended a viewing that wasn't marked complete, please contact support@urbanova.ng.",
+            detail="Only verified customers with a completed viewing or closed deal can leave a review. If you attended a viewing that wasn't marked complete, please contact support@jajarent.ng.",
         )
 
     agent_id = (

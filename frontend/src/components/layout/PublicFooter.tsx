@@ -1,19 +1,12 @@
-import { Building2 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { JajaRentBrand } from "../ui";
 
 export function PublicFooter() {
   return (
     <footer className="border-t border-line bg-stone">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-4 lg:px-8">
         <div className="md:col-span-2">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-ink text-white">
-              <Building2 size={16} />
-            </span>
-            <span className="font-display text-sm font-bold tracking-tight text-ink">
-              URBANOVA ESTATES
-            </span>
-          </div>
+          <JajaRentBrand size={32} />
           <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted">
             Architectural Nigerian real estate marketplace built around verified land titles,
             transparent ₦ fee breakdowns, and admin-reviewed property listings.
@@ -68,7 +61,7 @@ export function PublicFooter() {
         </div>
       </div>
       <div className="border-t border-line px-4 py-4 text-center text-xs text-ink-faint">
-        © {new Date().getFullYear()} Urbanova Estates Nigeria. Verified C of O & Governor&apos;s
+        © {new Date().getFullYear()} JajaRent Nigeria. Verified C of O & Governor&apos;s
         Consent listings only.
       </div>
     </footer>

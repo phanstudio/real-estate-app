@@ -242,13 +242,13 @@ def cancel_or_mark_noshow(
         # Immediately notify customer with plain apology + priority rebook deep link (Push + Email via Resend, no SMS)
         if customer and prop:
             apology_title = (
-                f"Sorry — your viewing of {prop.title} was missed"
+                f"Sorry - your viewing of {prop.title} was missed"
                 if payload.is_no_show
-                else f"Sorry — your viewing of {prop.title} was cancelled"
+                else f"Sorry - your viewing of {prop.title} was cancelled"
             )
             apology_body = (
                 f"We're sorry for the disruption. Your host could not make your viewing ({reason}). "
-                f"We've held the earliest priority slots for you — pick a new time with the same agent or a different verified agent."
+                f"We've held the earliest priority slots for you - pick a new time with the same agent or a different verified agent."
             )
             notify_user(
                 session,
