@@ -54,6 +54,10 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const fromMapInteractionRef = useRef(false);
+  const userZoomedRef = useRef(false);
+  const programmaticMoveRef = useRef(false);
+  const pendingTargetZoomRef = useRef<number | null>(null);
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
 
@@ -233,7 +237,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
     const initialCenter: [number, number] = hasInitialCoords
       ? [form.latitude as number, form.longitude as number]
       : NIGERIA_CENTER;
-    const initialZoom = hasInitialCoords ? 14 : 6;
+    const initialZoom = hasInitialCoords ? 11 : 6;
 
     const provider = (import.meta.env.VITE_MAP_PROVIDER ?? "osm").toLowerCase();
     const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
@@ -249,7 +253,9 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
     const map = L.map(container, {
       center: initialCenter,
       zoom: initialZoom,
-      scrollWheelZoom: false,
+      scrollWheelZoom: true,
+      wheelDebounceTime: 40,
+      wheelPxPerZoomLevel: 60,
     });
     mapRef.current = map;
 
@@ -263,9 +269,16 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
     });
     tiles.addTo(map);
 
+    map.on("zoomstart", () => {
+      if (!programmaticMoveRef.current) {
+        userZoomedRef.current = true;
+      }
+    });
+
     map.on("click", (evt: L.LeafletMouseEvent) => {
       const lat = Number(evt.latlng.lat.toFixed(6));
       const lng = Number(evt.latlng.lng.toFixed(6));
+      fromMapInteractionRef.current = true;
       onUpdateRef.current({ latitude: lat, longitude: lng });
     });
 
@@ -302,6 +315,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
       }).addTo(map);
       marker.on("dragend", () => {
         const pos = marker.getLatLng();
+        fromMapInteractionRef.current = true;
         onUpdateRef.current({
           latitude: Number(pos.lat.toFixed(6)),
           longitude: Number(pos.lng.toFixed(6)),
@@ -312,8 +326,22 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
       markerRef.current.setLatLng([lat, lng]);
     }
 
-    const currentZoom = map.getZoom();
-    map.setView([lat, lng], currentZoom < 12 ? 14 : currentZoom, { animate: true });
+    if (fromMapInteractionRef.current) {
+      fromMapInteractionRef.current = false;
+      pendingTargetZoomRef.current = null;
+      return;
+    }
+
+    const requestedZoom = pendingTargetZoomRef.current;
+    pendingTargetZoomRef.current = null;
+
+    if (!userZoomedRef.current && map.getZoom() <= 7 && requestedZoom !== null) {
+      programmaticMoveRef.current = true;
+      map.setView([lat, lng], requestedZoom, { animate: true });
+      programmaticMoveRef.current = false;
+    } else {
+      map.panTo([lat, lng], { animate: true });
+    }
   }, [form.latitude, form.longitude]);
 
   function applyPlaceSuggestion(item: PlaceSuggestion) {
@@ -324,6 +352,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
       (item.city || "").trim() ||
       (item.level !== "state" ? nextArea : "") ||
       "";
+    pendingTargetZoomRef.current = item.level === "state" ? 8 : 10;
     const patch: Partial<PropertyPayload> = {
       state: nextState,
       city: nextCity,
@@ -343,6 +372,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
   }
 
   async function applyCoordinatesAndReverse(lat: number, lng: number, fillAll: boolean) {
+    pendingTargetZoomRef.current = 10;
     try {
       const res = await catalogApi.reverseGeocode(lat, lng);
       if (res.place) {
@@ -431,6 +461,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
       );
       const top = res.places[0];
       if (top && typeof top.latitude === "number" && typeof top.longitude === "number") {
+        pendingTargetZoomRef.current = 10;
         onUpdate({
           latitude: top.latitude,
           longitude: top.longitude,
@@ -638,6 +669,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                 .then((res) => {
                   const st = res.places[0];
                   if (st && typeof st.latitude === "number" && typeof st.longitude === "number") {
+                    pendingTargetZoomRef.current = 8;
                     onUpdateRef.current({ latitude: st.latitude, longitude: st.longitude });
                   }
                 })
@@ -723,6 +755,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                         typeof match.latitude === "number" &&
                         typeof match.longitude === "number"
                       ) {
+                        pendingTargetZoomRef.current = 10;
                         onUpdateRef.current({
                           latitude: match.latitude,
                           longitude: match.longitude,
@@ -751,6 +784,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
                   type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
+                    pendingTargetZoomRef.current = 10;
                     onUpdate({
                       area: item.area || item.name,
                       city: form.city.trim() || item.city || item.area || item.name,
@@ -802,7 +836,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
       <div className="space-y-2 rounded-2xl border border-line bg-stone/40 p-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <span className="text-[11px] font-medium text-ink-muted">
-            Click anywhere on the map or drag the pin to set exact coordinates
+            Scroll or pinch to zoom · Click map or drag pin to adjust coordinates
           </span>
           {typeof form.latitude === "number" && typeof form.longitude === "number" && (
             <span className="rounded-full bg-white px-2.5 py-0.5 font-mono text-[11px] font-medium text-ink shadow-xs">
@@ -814,7 +848,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
         {!mapUnavailable ? (
           <div
             ref={mapContainerRef}
-            className="h-52 w-full overflow-hidden rounded-xl border border-line bg-stone"
+            className="h-52 w-full touch-none overflow-hidden rounded-xl border border-line bg-stone"
           />
         ) : (
           <div className="flex items-center justify-between rounded-xl border border-line bg-white px-3.5 py-3 text-xs text-ink-muted">

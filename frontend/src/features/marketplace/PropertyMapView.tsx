@@ -108,7 +108,7 @@ export function PropertyMapView({
       leafletMap = L.map(containerRef.current, {
         center: [centerLat, centerLng],
         zoom: 11,
-        scrollWheelZoom: false,
+        scrollWheelZoom: true,
       });
 
       let tileErrors = 0;
