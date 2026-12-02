@@ -321,7 +321,10 @@ class CustomerFlowsTests(unittest.TestCase):
         self.assertIn("active_markets", cdata)
         self.assertIn("searchable_locations", cdata)
         active_states = {m["state"] for m in cdata["active_markets"]}
-        self.assertEqual(active_states, {"Lagos", "Abuja (FCT)"})
+        self.assertEqual(
+            active_states,
+            {"Lagos", "Abuja (FCT)", "Rivers", "Oyo", "Ogun", "Enugu", "Kano"},
+        )
 
         # 2. Guest fallback infers top popular market (Lagos)
         guest = self.client.get("/api/properties/recommendations")

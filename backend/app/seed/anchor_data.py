@@ -1,199 +1,18 @@
 from datetime import datetime, timedelta
+from typing import Dict
 
-from sqlmodel import Session, select
+from sqlmodel import Session
 
-from .models.chat import InquiryMessage, InquiryThread
-from .models.deal import Inspection, Offer, Transaction
-from .models.property import Property, PropertyReviewLog
-from .models.user import User
-from .security import hash_password
-
-DEMO_PASSWORD = "urbanova2026"
-
-USERS = [
-    {
-        "id": "u-admin-1",
-        "name": "Adaeze Nwosu",
-        "email": "admin@urbanova.ng",
-        "phone": "+234 803 410 9901",
-        "role": "admin",
-        "agency_name": "Urbanova Governance",
-        "bio": "Head of Listing Verification & Deal Compliance.",
-        "is_verified_partner": True,
-    },
-    {
-        "id": "u-landlord-1",
-        "name": "Chief Babajide Adeleke",
-        "email": "landlord@urbanova.ng",
-        "phone": "+234 802 311 4400",
-        "role": "landlord",
-        "agency_name": "Adeleke Holdings Ltd",
-        "bio": "Private residential & commercial property developer across Ikoyi and Victoria Island.",
-        "is_verified_partner": True,
-    },
-    {
-        "id": "u-landlord-2",
-        "name": "Hajiya Zainab Bello",
-        "email": "zainab.bello@urbanova.ng",
-        "phone": "+234 809 550 1820",
-        "role": "landlord",
-        "agency_name": "Bello Capital Estates",
-        "bio": "Abuja luxury villa and serviced apartment owner in Maitama and Guzape.",
-        "is_verified_partner": True,
-    },
-    {
-        "id": "u-agent-1",
-        "name": "Tunde Bakare",
-        "email": "agent@urbanova.ng",
-        "phone": "+234 818 720 3314",
-        "role": "agent",
-        "agency_name": "PrimeKey Realty Lagos",
-        "bio": "Licensed Lagos Island & Lekki luxury real estate advisor.",
-        "is_verified_partner": True,
-    },
-    {
-        "id": "u-agent-2",
-        "name": "Ngozi Okafor",
-        "email": "ngozi.okafor@urbanova.ng",
-        "phone": "+234 805 642 7711",
-        "role": "agent",
-        "agency_name": "Capital Crest Brokers",
-        "bio": "Abuja & Port Harcourt commercial and residential brokerage.",
-        "is_verified_partner": True,
-    },
-    {
-        "id": "u-customer-1",
-        "name": "Chioma Eze",
-        "email": "customer@urbanova.ng",
-        "phone": "+234 812 904 1185",
-        "role": "customer",
-        "agency_name": None,
-        "bio": "Looking for verified residences in Lagos and Abuja.",
-        "is_verified_partner": False,
-    },
-    {
-        "id": "u-customer-2",
-        "name": "Ibrahim Musa",
-        "email": "ibrahim.musa@urbanova.ng",
-        "phone": "+234 806 239 4810",
-        "role": "customer",
-        "agency_name": None,
-        "bio": "Institutional investor acquiring titled plots and duplexes.",
-        "is_verified_partner": False,
-    },
-    {
-        "id": "u-customer-3",
-        "name": "Damilola Ogunleye",
-        "email": "damilola.ogunleye@urbanova.ng",
-        "phone": "+234 703 882 1044",
-        "role": "customer",
-        "agency_name": None,
-        "bio": "Corporate executive relocating to Lekki Phase 1.",
-        "is_verified_partner": False,
-    },
-]
-
-def _unsplash_photo(photo_id: str, section: str, caption: str = "") -> dict:
-    return {
-        "url": f"https://images.unsplash.com/{photo_id}?auto=format&fm=webp&fit=crop&w=1600&q=82",
-        "thumbnail_url": f"https://images.unsplash.com/{photo_id}?auto=format&fm=webp&fit=crop&w=640&q=75",
-        "section": section,
-        "caption": caption,
-    }
+from ..models.chat import InquiryMessage, InquiryThread
+from ..models.deal import Inspection, Offer, Transaction
+from ..models.property import Property, PropertyReviewLog
+from ..services.nigeria_locations import AREA_COORDINATES
+from .media import ARCHITECTURAL_GALLERIES, ARCHITECTURAL_PHOTOS, SEEDED_PROPERTY_GALLERY_MAP
 
 
-ARCHITECTURAL_GALLERIES = {
-    "ikoyi_villa": [
-        _unsplash_photo("photo-1600596542815-ffad4c1539a9", "Exterior", "Cantilevered concrete and glass facade with evening landscape lighting"),
-        _unsplash_photo("photo-1600585154340-be6161a56a0c", "Exterior", "Private courtyard approach and manicured lawn"),
-        _unsplash_photo("photo-1600607687939-ce8a6c25118c", "Living Room", "Double-height formal living room opening onto the terrace"),
-        _unsplash_photo("photo-1600210492486-724fe5c67fb0", "Living Room", "Sunlit lounge with custom oak millwork"),
-        _unsplash_photo("photo-1600566753190-17f0baa2a6c3", "Kitchen", "Minimalist chef's kitchen with waterfall stone island"),
-        _unsplash_photo("photo-1556911220-bff31c812dba", "Kitchen", "Dry prep pantry with integrated Gaggenau appliances"),
-        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Primary suite with floor-to-ceiling terrace glazing"),
-        _unsplash_photo("photo-1617325247661-675ab4b64ae2", "Primary Bedroom", "Walk-in dressing gallery and lounge corner"),
-        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Travertine primary bath with freestanding soaking tub"),
-        _unsplash_photo("photo-1613490493576-7fde63acd811", "Pool & Outdoor", "Private lap pool and shaded outdoor dining deck"),
-    ],
-    "banana_penthouse": [
-        _unsplash_photo("photo-1600585154526-990dced4db0d", "Exterior", "Waterfront tower facade and private arrival court"),
-        _unsplash_photo("photo-1600573472592-401b489a3cdc", "Living Room", "Full-floor lagoon-view reception and entertaining salon"),
-        _unsplash_photo("photo-1600607687644-c7171b42498f", "Living Room", "Evening lounge overlooking Banana Island waterfront"),
-        _unsplash_photo("photo-1556909114-f6e7ad7d3136", "Kitchen", "Miele show kitchen with matte bronze cabinetry"),
-        _unsplash_photo("photo-1617806118233-18e1de247200", "Dining Area", "Ten-seat sculptural dining space"),
-        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Corner primary suite with panoramic sunrise views"),
-        _unsplash_photo("photo-1595526114035-0d45ed16cfbf", "Primary Bedroom", "Private study alcove off the primary suite"),
-        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Spa-grade marble en-suite with rain shower"),
-        _unsplash_photo("photo-1512917774080-9991f1c4c750", "Balcony & Terrace", "Wraparound sky terrace with plunge pool"),
-    ],
-    "lekki_duplex": [
-        _unsplash_photo("photo-1613490493576-7fde63acd811", "Exterior", "Modernist plaster and teak street elevation"),
-        _unsplash_photo("photo-1613977257363-707ba9348227", "Exterior", "Interlocked private compound with dual parking"),
-        _unsplash_photo("photo-1600585152220-90363fe7e115", "Living Room", "Open-concept family living space with recessed lighting"),
-        _unsplash_photo("photo-1600210492486-724fe5c67fb0", "Living Room", "Upper-floor private family lounge"),
-        _unsplash_photo("photo-1600566753376-12c8ab7fb75b", "Kitchen", "Fitted Bosch kitchen with breakfast peninsula"),
-        _unsplash_photo("photo-1617325247661-675ab4b64ae2", "Primary Bedroom", "Spacious primary bedroom with private balcony"),
-        _unsplash_photo("photo-1595526114035-0d45ed16cfbf", "Bedroom", "Guest bedroom suite with built-in wardrobes"),
-        _unsplash_photo("photo-1600585153490-76fb20a32601", "Bathroom", "Contemporary glass-enclosed bathroom"),
-    ],
-    "vi_shortlet": [
-        _unsplash_photo("photo-1522708323590-d24dbb6b0267", "Living Room", "Curated designer living area with warm oak accents"),
-        _unsplash_photo("photo-1502672260266-1c1ef2d93688", "Living Room", "Sunlit open-plan loft lounge"),
-        _unsplash_photo("photo-1560448204-e02f11c3d0e2", "Kitchen", "Compact gourmet kitchen stocked for extended stays"),
-        _unsplash_photo("photo-1560185007-cde436f6a4d0", "Primary Bedroom", "Hotel-grade king suite with blackout drapery"),
-        _unsplash_photo("photo-1560185127-6ed189bf02f4", "Primary Bedroom", "Secondary en-suite bedroom"),
-        _unsplash_photo("photo-1600566752355-35792bedcfea", "Bathroom", "Walk-in rain shower and backlit vanity"),
-        _unsplash_photo("photo-1497366811353-6870744d04b2", "Workspace", "Dedicated Starlink-ready executive desk nook"),
-    ],
-    "maitama_villa": [
-        _unsplash_photo("photo-1600047509807-ba8f99d2cdde", "Exterior", "Diplomatic-grade limestone villa entrance"),
-        _unsplash_photo("photo-1600566753086-00f18fb6b3ea", "Exterior", "Landscaped garden pavilion and arrival drive"),
-        _unsplash_photo("photo-1600585154084-4e5fe7c39198", "Living Room", "Grand formal reception with travertine floors"),
-        _unsplash_photo("photo-1600607687920-4e2a09cf159d", "Living Room", "Garden-facing sitting room"),
-        _unsplash_photo("photo-1617806118233-18e1de247200", "Dining Area", "Formal diplomatic dining room"),
-        _unsplash_photo("photo-1556911220-bff31c812dba", "Kitchen", "Commercial-grade catering and family kitchen"),
-        _unsplash_photo("photo-1616594039964-ae9021a400a0", "Primary Bedroom", "Primary wing bedroom overlooking manicured lawns"),
-        _unsplash_photo("photo-1600573472550-8090b5e0745e", "Pool & Outdoor", "Outdoor pavilion and shaded terrace"),
-    ],
-    "commercial": [
-        _unsplash_photo("photo-1486406146926-c627a92ad1ab", "Exterior", "Grade-A curtain-wall corporate tower on Adeola Odeku"),
-        _unsplash_photo("photo-1497366216548-37526070297c", "Workspace", "Open-plan raised-floor executive workspace"),
-        _unsplash_photo("photo-1497366811353-6870744d04b2", "Workspace", "Acoustic collaboration zones with natural daylight"),
-        _unsplash_photo("photo-1497215842964-222b430dc094", "Workspace", "Private executive offices"),
-        _unsplash_photo("photo-1504384308090-c894fdcc538d", "Conference Room", "Boardroom and client presentation suite"),
-    ],
-    "land_plot": [
-        _unsplash_photo("photo-1500382017468-9049fed747ef", "Exterior", "Cleared dry corner plot with dual road frontage"),
-        _unsplash_photo("photo-1513584684374-8bab748fbf90", "Exterior", "Surrounding residential streetscape"),
-        _unsplash_photo("photo-1449844908441-8829872d2607", "Site & Surroundings", "Neighborhood access corridor and drainage"),
-    ],
-}
-
-ARCHITECTURAL_PHOTOS = {
-    key: [photo["url"] for photo in photos]
-    for key, photos in ARCHITECTURAL_GALLERIES.items()
-}
-
-SEEDED_PROPERTY_GALLERY_MAP = {
-    "prop-ikoyi-1": "ikoyi_villa",
-    "prop-banana-2": "banana_penthouse",
-    "prop-lekki-3": "lekki_duplex",
-    "prop-vi-4": "vi_shortlet",
-    "prop-maitama-5": "maitama_villa",
-    "prop-guzape-6": "lekki_duplex",
-    "prop-vi-comm-7": "commercial",
-    "prop-land-8": "land_plot",
-    "prop-review-9": "ikoyi_villa",
-    "prop-changes-10": "maitama_villa",
-    "prop-draft-11": "lekki_duplex",
-    "prop-sold-12": "lekki_duplex",
-    "prop-rented-13": "vi_shortlet",
-}
-
-
-def _backfill_seeded_galleries(session: Session) -> None:
-    """Upgrade existing seeded properties in local SQLite DBs with room-sectioned galleries."""
-    changed = False
+def backfill_seeded_galleries(session: Session) -> int:
+    """Upgrade existing seeded anchor properties in local SQLite DBs with room-sectioned galleries."""
+    updated = 0
     for prop_id, gallery_key in SEEDED_PROPERTY_GALLERY_MAP.items():
         prop = session.get(Property, prop_id)
         if not prop:
@@ -205,31 +24,12 @@ def _backfill_seeded_galleries(session: Session) -> None:
             prop.gallery = gallery
             prop.images = [p["url"] for p in gallery]
             session.add(prop)
-            changed = True
-    if changed:
-        session.commit()
+            updated += 1
+    return updated
 
 
-def seed_data(session: Session) -> None:
-    from .services.nigeria_dataset import seed_locations_if_needed
-
-    seed_locations_if_needed(session)
-    _backfill_seeded_galleries(session)
-    if session.exec(select(User)).first():
-        return
-
-    now = datetime.utcnow()
-
-    for u in USERS:
-        session.add(
-            User(
-                **u,
-                password_hash=hash_password(DEMO_PASSWORD),
-                is_active=True,
-                created_at=now - timedelta(days=90),
-            )
-        )
-
+def seed_anchor_data(session: Session, now: datetime) -> Dict[str, int]:
+    """Idempotently seed the 13 original anchor properties, deals, inspections, and inquiry thread."""
     properties = [
         Property(
             id="prop-ikoyi-1",
@@ -561,7 +361,6 @@ def seed_data(session: Session) -> None:
             is_featured=False,
             views_count=163,
         ),
-        # Pending review item for Admin Review Queue testing
         Property(
             id="prop-review-9",
             slug="ikeja-gra-courtyard-residence-review",
@@ -600,7 +399,6 @@ def seed_data(session: Session) -> None:
             submitted_at=now - timedelta(hours=10),
             views_count=0,
         ),
-        # Changes requested item so Uploader Studio shows review feedback workflow
         Property(
             id="prop-changes-10",
             slug="ph-old-gra-executive-duplex",
@@ -641,7 +439,6 @@ def seed_data(session: Session) -> None:
             submitted_at=now - timedelta(days=2),
             views_count=0,
         ),
-        # Pure draft item (invisible to public)
         Property(
             id="prop-draft-11",
             slug="jericho-gra-pavilion-ibadan-draft",
@@ -678,7 +475,6 @@ def seed_data(session: Session) -> None:
             status="draft",
             views_count=0,
         ),
-        # Closed Sold & Rented items linked to seeded Buyer Ledger
         Property(
             id="prop-sold-12",
             slug="chevron-stone-terrace-lagos",
@@ -759,19 +555,19 @@ def seed_data(session: Session) -> None:
         ),
     ]
 
-    from .services.nigeria_locations import AREA_COORDINATES
+    counts = {"properties": 0, "review_logs": 0, "offers": 0, "transactions": 0, "inspections": 0, "inquiries": 0}
 
     for idx, p in enumerate(properties):
         if p.latitude is None and p.area in AREA_COORDINATES:
             base_lat, base_lng = AREA_COORDINATES[p.area]
-            # Slight deterministic jitter so pins in the same district don't stack directly on top of each other
             offset = ((idx % 5) - 2) * 0.0022
             p.latitude = round(base_lat + offset, 6)
             p.longitude = round(base_lng - offset * 0.8, 6)
-        session.add(p)
+        if not session.get(Property, p.id):
+            session.add(p)
+            counts["properties"] += 1
 
-    # Review Logs
-    session.add(
+    review_logs = [
         PropertyReviewLog(
             id="rev-1",
             property_id="prop-ikoyi-1",
@@ -780,9 +576,7 @@ def seed_data(session: Session) -> None:
             to_status="published",
             notes="Verified Certificate of Occupancy and architectural photo set.",
             created_at=now - timedelta(days=18),
-        )
-    )
-    session.add(
+        ),
         PropertyReviewLog(
             id="rev-2",
             property_id="prop-changes-10",
@@ -791,10 +585,13 @@ def seed_data(session: Session) -> None:
             to_status="changes_requested",
             notes="Please upload the Deed of Assignment scan and add at least 2 interior kitchen photos before publishing.",
             created_at=now - timedelta(days=1),
-        )
-    )
+        ),
+    ]
+    for rl in review_logs:
+        if not session.get(PropertyReviewLog, rl.id):
+            session.add(rl)
+            counts["review_logs"] += 1
 
-    # Offers (including 2 payment_pending_verification ready for Admin Buyer Ledger confirmation!)
     offers = [
         Offer(
             id="off-1",
@@ -861,9 +658,10 @@ def seed_data(session: Session) -> None:
         ),
     ]
     for o in offers:
-        session.add(o)
+        if not session.get(Offer, o.id):
+            session.add(o)
+            counts["offers"] += 1
 
-    # Admin Buyer & Tenant Ledger Transactions ("Who Bought What")
     txns = [
         Transaction(
             id="txn-1",
@@ -930,9 +728,10 @@ def seed_data(session: Session) -> None:
         ),
     ]
     for t in txns:
-        session.add(t)
+        if not session.get(Transaction, t.id):
+            session.add(t)
+            counts["transactions"] += 1
 
-    # Inspections
     inspections = [
         Inspection(
             id="insp-1",
@@ -958,35 +757,41 @@ def seed_data(session: Session) -> None:
         ),
     ]
     for insp in inspections:
-        session.add(insp)
+        if not session.get(Inspection, insp.id):
+            session.add(insp)
+            counts["inspections"] += 1
 
-    # Inquiry Threads
-    thread = InquiryThread(
-        id="inq-1",
-        property_id="prop-ikoyi-1",
-        customer_id="u-customer-1",
-        agent_or_landlord_id="u-agent-1",
-        subject="Inquiry: The Cantilever Glass Villa, Old Ikoyi",
-        updated_at=now - timedelta(hours=2),
-    )
-    session.add(thread)
-    session.add(
-        InquiryMessage(
-            id="im-1",
-            thread_id="inq-1",
-            sender_id="u-customer-1",
-            content="Hello Tunde, is the Certificate of Occupancy available for legal verification during Thursday's viewing?",
-            sent_at=now - timedelta(hours=3),
+    if not session.get(InquiryThread, "inq-1"):
+        session.add(
+            InquiryThread(
+                id="inq-1",
+                property_id="prop-ikoyi-1",
+                customer_id="u-customer-1",
+                agent_or_landlord_id="u-agent-1",
+                subject="Inquiry: The Cantilever Glass Villa, Old Ikoyi",
+                updated_at=now - timedelta(hours=2),
+            )
         )
-    )
-    session.add(
-        InquiryMessage(
-            id="im-2",
-            thread_id="inq-1",
-            sender_id="u-agent-1",
-            content="Good afternoon Chioma. Yes — our Admin team has verified the C of O and I will bring the certified copy for your counsel to inspect.",
-            sent_at=now - timedelta(hours=2),
+        counts["inquiries"] += 1
+    if not session.get(InquiryMessage, "im-1"):
+        session.add(
+            InquiryMessage(
+                id="im-1",
+                thread_id="inq-1",
+                sender_id="u-customer-1",
+                content="Hello Tunde, is the Certificate of Occupancy available for legal verification during Thursday's viewing?",
+                sent_at=now - timedelta(hours=3),
+            )
         )
-    )
+    if not session.get(InquiryMessage, "im-2"):
+        session.add(
+            InquiryMessage(
+                id="im-2",
+                thread_id="inq-1",
+                sender_id="u-agent-1",
+                content="Good afternoon Chioma. Yes — our Admin team has verified the C of O and I will bring the certified copy for your counsel to inspect.",
+                sent_at=now - timedelta(hours=2),
+            )
+        )
 
-    session.commit()
+    return counts
