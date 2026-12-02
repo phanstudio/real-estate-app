@@ -39,10 +39,10 @@ export function RecommendedForYouSection({
     <section className="mx-auto max-w-7xl px-4 pb-16 sm:px-6 lg:px-8">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-stone/70 px-3 py-1 text-[11px] font-medium text-ink-muted">
+          {/* <div className="inline-flex items-center gap-1.5 rounded-full border border-line bg-stone/70 px-3 py-1 text-[11px] font-medium text-ink-muted">
             <Sparkles size={12} className="text-amber-600" />
             <span>{inferred.reason_label}</span>
-          </div>
+          </div> */}
           <h2 className="mt-2 font-display text-3xl font-semibold tracking-tight text-ink">
             {heading}
           </h2>

@@ -164,7 +164,7 @@ export function PartnerContactCard({
       </div>
 
       {/* Compact Agent Footer */}
-      <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
+      {/* <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <p className="truncate text-xs font-semibold text-ink">
@@ -178,7 +178,7 @@ export function PartnerContactCard({
             {partner?.name} · <span className="capitalize">{partner?.role}</span>
           </p>
         </div>
-      </div>
+      </div> */}
     </div>
   );
 }

@@ -18,18 +18,10 @@ export function HeroSection() {
             <h1 className="font-display text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:leading-[1.03]">
               A Modern Nigerian Real Estate Firm.
             </h1>
-          </div>
-          <div className="flex flex-col items-start gap-4 lg:col-span-5 lg:items-end lg:text-right">
             <p className="max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
               We curate architectural homes, titled plots, and commercial developments across Lagos,
               Abuja, and Port Harcourt.
             </p>
-            <Link
-              to="/properties"
-              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-medium text-ink shadow-sm transition-opacity hover:opacity-90"
-            >
-              Explore All Properties <ArrowUpRight size={14} />
-            </Link>
           </div>
         </div>
 
