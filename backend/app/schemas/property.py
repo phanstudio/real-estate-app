@@ -193,6 +193,8 @@ class PropertySearchResponse(SQLModel):
     effective_max_price: Optional[int] = None
     area_not_found: bool = False
     area_suggestions: List[AreaSuggestion] = []
+    geo_radius_km: Optional[float] = None
+    geo_label: Optional[str] = None
     closest_options: Optional[ClosestOptionsBundle] = None
 
 

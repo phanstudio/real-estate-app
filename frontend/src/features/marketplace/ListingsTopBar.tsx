@@ -65,6 +65,39 @@ export function ListingsTopBar({
   ].filter((v) => v !== undefined && v !== "").length;
 
   const chips: { key: string; label: string; clear: () => void }[] = [];
+  if (filters.place_label) {
+    chips.push({
+      key: "place",
+      label: `Within ${filters.radius_km ?? 8} km of ${filters.place_label}`,
+      clear: () =>
+        onChange({
+          ...filters,
+          lat: undefined,
+          lng: undefined,
+          radius_km: undefined,
+          place_label: undefined,
+        }),
+    });
+  }
+  if (
+    filters.ne_lat !== undefined &&
+    filters.ne_lng !== undefined &&
+    filters.sw_lat !== undefined &&
+    filters.sw_lng !== undefined
+  ) {
+    chips.push({
+      key: "bounds",
+      label: "Custom map area",
+      clear: () =>
+        onChange({
+          ...filters,
+          ne_lat: undefined,
+          ne_lng: undefined,
+          sw_lat: undefined,
+          sw_lng: undefined,
+        }),
+    });
+  }
   if (filters.state) {
     chips.push({
       key: "state",
@@ -151,12 +184,21 @@ export function ListingsTopBar({
           compact
           state={filters.state}
           area={filters.area}
+          placeLabel={filters.place_label}
           onSelect={(loc) =>
             onChange({
               ...filters,
               state: loc.state,
               city: undefined,
               area: loc.area,
+              lat: loc.lat,
+              lng: loc.lng,
+              radius_km: loc.radius_km,
+              place_label: loc.place_label,
+              ne_lat: undefined,
+              ne_lng: undefined,
+              sw_lat: undefined,
+              sw_lng: undefined,
             })
           }
           className="min-w-[240px] flex-1 sm:max-w-xs"

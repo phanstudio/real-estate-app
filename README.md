@@ -38,7 +38,32 @@ npm run dev
 | **Agent** | `agent@urbanova.ng` | `/studio` |
 | **Customer** | `customer@urbanova.ng` | `/account` |
 
+---
 
+## Environment Setup
+
+Copy the example templates before configuring environment variables:
+- **Monorepo reference**: [`.env.example`](.env.example)
+- **Backend (`REALESTATE_*`)**: copy [`backend/.env.example`](backend/.env.example) to `backend/.env`
+- **Frontend (`VITE_*`)**: copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`
+
+---
+
+## Third-Party Services & Production API Keys
+
+Local development runs out-of-the-box with zero paid keys (SQLite, OpenStreetMap, Photon, local `/uploads`, and simulated notification logs). For **production**, configure the following third-party services and API keys:
+
+| Service | Purpose | Required Env Var(s) | Dev Fallback vs. Production Recommendation |
+| :--- | :--- | :--- | :--- |
+| **PostgreSQL (+ PostGIS)** | Primary relational & geospatial database | `REALESTATE_DATABASE_URL` | **Dev**: SQLite (`sqlite:///./realestate.db`)<br>**Prod**: Managed PostgreSQL (Neon, Supabase, AWS RDS, or Railway) |
+| **Object Storage + CDN** | Property photography, payment proofs & title certificates | *(Infra: S3 / R2 bucket & CDN URL)* | **Dev**: Local `backend/uploads` (`REALESTATE_UPLOADS_DIR`)<br>**Prod**: Cloudflare R2 or AWS S3 + CloudFront so media survives container restarts |
+| **Resend** | Transactional emails (cancellation apologies, priority rebook, search alerts, ops notices) | `REALESTATE_RESEND_API_KEY`<br>`REALESTATE_RESEND_FROM_EMAIL` | **Dev**: Simulated & logged in `NotificationDeliveryLog`<br>**Prod**: Verified domain + API key from [resend.com](https://resend.com) |
+| **Firebase Cloud Messaging (FCM)** | Official Web Push notifications (viewing alerts, review prompts, priority rebooking) | `REALESTATE_FIREBASE_CREDENTIALS_JSON`<br>`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_VAPID_KEY` | **Dev**: Skipped cleanly if unconfigured<br>**Prod**: Firebase Console service account JSON + Web App VAPID key |
+| **Map Provider** | Interactive Results Split Map & *"Where you'll be"* listing map | `VITE_MAP_PROVIDER` (`osm` \| `google` \| `mapbox`)<br>`VITE_GOOGLE_MAPS_API_KEY` or `VITE_MAPBOX_TOKEN` | **Dev/Default**: `osm` (Leaflet + OpenStreetMap, free, no key)<br>**Prod**: Google Maps JS API or Mapbox GL tiles (auto-falls back to OSM → List View on failure) |
+| **Geocoding / Places Autocomplete** | All-Nigeria street, estate & landmark lookup (`GET /api/catalog/places`), cached in `GeocodeCache` | `REALESTATE_GEOCODE_PROVIDER` (`photon` \| `google` \| `mapbox` \| `none`)<br>`REALESTATE_GOOGLE_MAPS_API_KEY` or `REALESTATE_MAPBOX_TOKEN` | **Dev/Default**: `photon` (free OSM Photon bounded to Nigeria)<br>**Prod**: Google Geocoding API or Mapbox Geocoding API for highest Nigerian estate/street accuracy |
+| **Monitoring & Edge Protection** *(Recommended)* | Error tracking, rate limiting & WAF | *(Infra: `SENTRY_DSN`, `REDIS_URL`)* | **Prod**: Sentry (FastAPI + React SDKs) + Cloudflare WAF / Redis rate limiting |
+
+---
 
 ####
 we need passlib with argon2 not just argon2
@@ -46,3 +71,6 @@ we need to move the routes to it's own file
 why s auth route not in route folder in the b.e
 <!-- should regular users see admins?? -->
 some endpoints are connected to the frontend.
+
+play:
+https://uxplanet.org/redesigning-airbnbs-mobile-app-6df477b633fd

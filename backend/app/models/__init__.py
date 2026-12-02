@@ -1,6 +1,7 @@
 from .chat import InquiryMessage, InquiryThread
 from .customer_features import SavedProperty, SearchAlert, UserSearchHistory
 from .deal import Inspection, Offer, Transaction
+from .location import GeocodeCache, Location
 from .notification import Notification, NotificationDeliveryLog, PushDeviceToken
 from .ops import AgentCancellationLog, OpsReviewCase, OpsSettings
 from .property import Property, PropertyReviewLog
@@ -20,6 +21,8 @@ __all__ = [
     "SavedProperty",
     "SearchAlert",
     "UserSearchHistory",
+    "Location",
+    "GeocodeCache",
     "Notification",
     "NotificationDeliveryLog",
     "PushDeviceToken",

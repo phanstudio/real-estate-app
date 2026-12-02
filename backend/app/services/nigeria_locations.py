@@ -384,8 +384,11 @@ def infer_location_from_text(text: Optional[str]) -> Optional[Dict[str, Optional
     return None
 
 
-def build_live_catalog_payload(published_props: List[Any]) -> Dict[str, Any]:
-    """Builds location catalog enriched with live published/reserved listing counts."""
+def build_live_catalog_payload(
+    published_props: List[Any],
+    db_locations: Optional[List[Any]] = None,
+) -> Dict[str, Any]:
+    """Builds location catalog enriched with live published/reserved listing counts and DB-wide locations."""
     state_counts: Dict[str, int] = {}
     area_counts: Dict[Tuple[str, str], int] = {}
     state_areas_seen: Dict[str, List[str]] = {}
@@ -419,44 +422,70 @@ def build_live_catalog_payload(published_props: List[Any]) -> Dict[str, Any]:
 
     popular_set = {p["area"] for p in POPULAR_AREAS}
     searchable: List[Dict[str, Any]] = []
+    seen_labels: set[str] = set()
 
-    for state_entry in NIGERIA_LOCATIONS:
-        st = state_entry["state"]
-        searchable.append(
-            {
-                "type": "state",
-                "label": st,
-                "area": None,
-                "city": None,
-                "state": st,
-                "count": state_counts.get(st, 0),
-            }
-        )
+    if db_locations:
+        for loc in db_locations:
+            lvl = getattr(loc, "level", "area")
+            st = getattr(loc, "state", "")
+            nm = getattr(loc, "name", "")
+            ct = getattr(loc, "city", None)
+            lbl = st if lvl == "state" else f"{nm}, {st}"
+            lkey = f"{lvl}:{lbl.lower()}"
+            if lkey in seen_labels:
+                continue
+            seen_labels.add(lkey)
+            cnt = state_counts.get(st, 0) if lvl == "state" else area_counts.get((st, nm), 0)
+            searchable.append(
+                {
+                    "type": "state" if lvl == "state" else "area",
+                    "label": lbl,
+                    "area": None if lvl == "state" else nm,
+                    "city": ct,
+                    "state": st,
+                    "count": cnt,
+                }
+            )
+    else:
+        for state_entry in NIGERIA_LOCATIONS:
+            st = state_entry["state"]
+            searchable.append(
+                {
+                    "type": "state",
+                    "label": st,
+                    "area": None,
+                    "city": None,
+                    "state": st,
+                    "count": state_counts.get(st, 0),
+                }
+            )
 
-    for rec in _all_area_records():
-        cnt = area_counts.get((rec["state"], rec["area"]), 0)
-        searchable.append(
-            {
-                "type": "area",
-                "label": f"{rec['area']}, {rec['state']}",
-                "area": rec["area"],
-                "city": rec["city"],
-                "state": rec["state"],
-                "count": cnt,
-            }
-        )
+        for rec in _all_area_records():
+            cnt = area_counts.get((rec["state"], rec["area"]), 0)
+            searchable.append(
+                {
+                    "type": "area",
+                    "label": f"{rec['area']}, {rec['state']}",
+                    "area": rec["area"],
+                    "city": rec["city"],
+                    "state": rec["state"],
+                    "count": cnt,
+                }
+            )
 
     for (st, ar), ct in extra_areas.items():
-        searchable.append(
-            {
-                "type": "area",
-                "label": f"{ar}, {st}",
-                "area": ar,
-                "city": ct,
-                "state": st,
-                "count": area_counts.get((st, ar), 0),
-            }
-        )
+        lbl = f"{ar}, {st}"
+        if f"area:{lbl.lower()}" not in seen_labels:
+            searchable.append(
+                {
+                    "type": "area",
+                    "label": lbl,
+                    "area": ar,
+                    "city": ct,
+                    "state": st,
+                    "count": area_counts.get((st, ar), 0),
+                }
+            )
 
     searchable.sort(
         key=lambda item: (
@@ -468,6 +497,36 @@ def build_live_catalog_payload(published_props: List[Any]) -> Dict[str, Any]:
     )
 
     payload = get_catalog_payload()
+    if db_locations:
+        # Enrich locations hierarchy with all 36 states + FCT for Studio/Admin forms
+        state_map: Dict[str, Dict[str, List[str]]] = {}
+        for st_entry in NIGERIA_LOCATIONS:
+            st_name = st_entry["state"]
+            city_map = state_map.setdefault(st_name, {})
+            for ct_entry in st_entry["cities"]:
+                city_map[ct_entry["city"]] = list(ct_entry["areas"])
+        for loc in db_locations:
+            st_name = getattr(loc, "state", "")
+            lvl = getattr(loc, "level", "")
+            nm = getattr(loc, "name", "")
+            ct = getattr(loc, "city", None) or st_name
+            if not st_name:
+                continue
+            city_map = state_map.setdefault(st_name, {})
+            if lvl != "state" and nm:
+                areas_list = city_map.setdefault(ct, [])
+                if nm not in areas_list:
+                    areas_list.append(nm)
+        payload["locations"] = [
+            {
+                "state": st_name,
+                "cities": [
+                    {"city": ct_name, "areas": areas_list}
+                    for ct_name, areas_list in city_map.items()
+                ],
+            }
+            for st_name, city_map in sorted(state_map.items())
+        ]
     payload["active_markets"] = active_markets
     payload["searchable_locations"] = searchable
     return payload

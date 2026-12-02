@@ -198,6 +198,14 @@ export interface PropertyFilters {
   featured_only?: boolean;
   q?: string;
   sort?: string;
+  lat?: number;
+  lng?: number;
+  radius_km?: number;
+  place_label?: string;
+  ne_lat?: number;
+  ne_lng?: number;
+  sw_lat?: number;
+  sw_lng?: number;
 }
 
 export interface InferredLocation {

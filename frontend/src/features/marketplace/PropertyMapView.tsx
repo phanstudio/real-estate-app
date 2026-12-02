@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { AlertTriangle, MapPin } from "lucide-react";
+import { AlertTriangle, MapPin, RotateCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { formatNaira } from "../../lib/format";
 import type { Property } from "../../types";
 
 type MapProvider = "osm" | "google" | "mapbox";
 
+export interface MapBoundsBox {
+  ne_lat: number;
+  ne_lng: number;
+  sw_lat: number;
+  sw_lng: number;
+}
+
 interface PropertyMapViewProps {
   properties: Property[];
   onFallbackToList: (reason: string) => void;
+  onSearchBounds?: (bounds: MapBoundsBox) => void;
 }
 
 declare global {
@@ -58,11 +66,16 @@ function loadGoogleMapsScript(apiKey: string): Promise<void> {
   });
 }
 
-export function PropertyMapView({ properties, onFallbackToList }: PropertyMapViewProps) {
+export function PropertyMapView({
+  properties,
+  onFallbackToList,
+  onSearchBounds,
+}: PropertyMapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
   const [activeProvider, setActiveProvider] = useState<MapProvider>(getConfiguredProvider());
   const [providerNotice, setProviderNotice] = useState<string>("");
+  const [pendingBounds, setPendingBounds] = useState<MapBoundsBox | null>(null);
 
   const mappable = properties.filter(
     (p) => typeof p.latitude === "number" && typeof p.longitude === "number",
@@ -155,6 +168,25 @@ export function PropertyMapView({ properties, onFallbackToList }: PropertyMapVie
       if (bounds.length > 1) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [36, 36] });
       }
+
+      if (onSearchBounds) {
+        let userMoved = false;
+        leafletMap.on("dragstart zoomstart", () => {
+          userMoved = true;
+        });
+        leafletMap.on("moveend", () => {
+          if (!userMoved || !leafletMap) return;
+          const b = leafletMap.getBounds();
+          const ne = b.getNorthEast();
+          const sw = b.getSouthWest();
+          setPendingBounds({
+            ne_lat: Number(ne.lat.toFixed(5)),
+            ne_lng: Number(ne.lng.toFixed(5)),
+            sw_lat: Number(sw.lat.toFixed(5)),
+            sw_lng: Number(sw.lng.toFixed(5)),
+          });
+        });
+      }
     };
 
     if (activeProvider === "google") {
@@ -237,6 +269,19 @@ export function PropertyMapView({ properties, onFallbackToList }: PropertyMapVie
       )}
       <div className="relative overflow-hidden rounded-3xl border border-line bg-stone">
         <div ref={containerRef} className="h-[520px] w-full" />
+        {pendingBounds && onSearchBounds && (
+          <button
+            type="button"
+            onClick={() => {
+              const target = pendingBounds;
+              setPendingBounds(null);
+              onSearchBounds(target);
+            }}
+            className="absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-105"
+          >
+            <RotateCw size={12} /> Search this map area
+          </button>
+        )}
         <div className="pointer-events-none absolute top-3 right-3 z-[400] rounded-full border border-line bg-white/90 px-3 py-1 text-[11px] font-medium text-ink shadow-xs backdrop-blur-sm">
           Map: {activeProvider.toUpperCase()} · {mappable.length} pins
         </div>

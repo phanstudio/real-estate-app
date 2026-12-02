@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from fastapi.testclient import TestClient
-from sqlmodel import SQLModel, Session, create_engine
+from sqlmodel import SQLModel, Session, create_engine, select
 
 from app.database import get_session
 from app.main import app
@@ -385,6 +385,83 @@ class CustomerFlowsTests(unittest.TestCase):
         self.assertEqual(hdata["inferred_location"]["source"], "recent_search")
         self.assertEqual(hdata["inferred_location"]["area"], "Guzape")
         self.assertEqual(hdata["recommended"][0]["area"], "Guzape")
+
+    def test_all_nigeria_locations_places_and_geo_radius_search(self) -> None:
+        from app.models.location import Location
+
+        # 1. All 36 States + Abuja (FCT) seeded in Location table
+        with Session(self.engine) as s:
+            state_rows = s.exec(select(Location).where(Location.level == "state")).all()
+            self.assertEqual(len(state_rows), 37)
+
+        # 2. Places search finds any Nigerian state/LGA/alias without external calls
+        uyo = self.client.get("/api/catalog/places", params={"q": "Uyo", "external": "false"})
+        self.assertEqual(uyo.status_code, 200)
+        self.assertTrue(any(p["state"] == "Akwa Ibom" for p in uyo.json()["places"]))
+
+        vi = self.client.get("/api/catalog/places", params={"q": "VI", "external": "false"})
+        self.assertEqual(vi.status_code, 200)
+        self.assertTrue(any(p["area"] == "Victoria Island" for p in vi.json()["places"]))
+
+        # 3. Publishing a listing in a brand-new estate auto-registers it in Location
+        agent_h = self._headers("agent@urbanova.ng")
+        admin_h = self._headers("admin@urbanova.ng")
+        draft = self.client.post(
+            "/api/properties",
+            headers=agent_h,
+            json={
+                "title": "Orchid Estate Modern Semi-Detached",
+                "price_ngn": 120_000_000,
+                "state": "Lagos",
+                "city": "Lagos Island & Eti-Osa",
+                "area": "Orchid Estate",
+                "submit_for_review": True,
+            },
+        )
+        self.assertEqual(draft.status_code, 201, draft.text)
+        pid = draft.json()["id"]
+        pub = self.client.post(
+            f"/api/properties/{pid}/review",
+            headers=admin_h,
+            json={"decision": "approve", "notes": "Approved", "title_verified": True},
+        )
+        self.assertEqual(pub.status_code, 200)
+
+        orchid = self.client.get(
+            "/api/catalog/places", params={"q": "Orchid", "external": "false"}
+        )
+        self.assertEqual(orchid.status_code, 200)
+        self.assertTrue(any(p["area"] == "Orchid Estate" for p in orchid.json()["places"]))
+
+        # 4. Radius search around Lekki Phase 1 returns nearby Lagos Island properties
+        rad = self.client.get(
+            "/api/properties/search",
+            params={"lat": 6.4478, "lng": 3.4723, "radius_km": 6, "place_label": "Lekki Phase 1"},
+        )
+        self.assertEqual(rad.status_code, 200, rad.text)
+        rdata = rad.json()
+        self.assertGreaterEqual(len(rdata["items"]), 2)
+        self.assertTrue(all(p["state"] == "Lagos" for p in rdata["items"]))
+
+        # 5. Tight radius with 0 matches expands closest_options.nearby_areas
+        tight = self.client.get(
+            "/api/properties/search",
+            params={"lat": 6.45, "lng": 3.45, "radius_km": 0.2, "place_label": "Mid Lagoon"},
+        )
+        self.assertEqual(tight.status_code, 200)
+        tdata = tight.json()
+        self.assertEqual(len(tdata["items"]), 0)
+        self.assertGreaterEqual(len(tdata["closest_options"]["nearby_areas"]), 1)
+
+        # 6. Map viewport bounds filter returns Lagos Island and excludes Abuja
+        bounds = self.client.get(
+            "/api/properties/search",
+            params={"sw_lat": 6.40, "sw_lng": 3.40, "ne_lat": 6.50, "ne_lng": 3.55},
+        )
+        self.assertEqual(bounds.status_code, 200)
+        b_items = bounds.json()["items"]
+        self.assertGreaterEqual(len(b_items), 3)
+        self.assertTrue(all(p["state"] == "Lagos" for p in b_items))
 
 
 if __name__ == "__main__":

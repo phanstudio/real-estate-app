@@ -42,6 +42,14 @@ export function ListingsPage() {
     title_verified: searchParams.get("title_verified") === "true" ? true : undefined,
     q: searchParams.get("q") || undefined,
     sort: searchParams.get("sort") || "newest",
+    lat: searchParams.get("lat") ? Number(searchParams.get("lat")) : undefined,
+    lng: searchParams.get("lng") ? Number(searchParams.get("lng")) : undefined,
+    radius_km: searchParams.get("radius_km") ? Number(searchParams.get("radius_km")) : undefined,
+    place_label: searchParams.get("place_label") || undefined,
+    ne_lat: searchParams.get("ne_lat") ? Number(searchParams.get("ne_lat")) : undefined,
+    ne_lng: searchParams.get("ne_lng") ? Number(searchParams.get("ne_lng")) : undefined,
+    sw_lat: searchParams.get("sw_lat") ? Number(searchParams.get("sw_lat")) : undefined,
+    sw_lng: searchParams.get("sw_lng") ? Number(searchParams.get("sw_lng")) : undefined,
   };
 
   const queryKey = searchParams.toString() || "all";
@@ -257,6 +265,19 @@ export function ListingsPage() {
               onFallbackToList={(reason) => {
                 setViewNotice(reason);
                 setViewMode("list");
+              }}
+              onSearchBounds={(bounds) => {
+                updateFilters({
+                  ...filters,
+                  state: undefined,
+                  city: undefined,
+                  area: undefined,
+                  lat: undefined,
+                  lng: undefined,
+                  radius_km: undefined,
+                  place_label: undefined,
+                  ...bounds,
+                });
               }}
             />
           </div>

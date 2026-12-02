@@ -30,6 +30,12 @@ export function HeroSearchBar() {
   const [listingType, setListingType] = useState("buy");
   const [selectedState, setSelectedState] = useState<string | undefined>(undefined);
   const [selectedArea, setSelectedArea] = useState<string | undefined>(undefined);
+  const [selectedGeo, setSelectedGeo] = useState<{
+    lat?: number;
+    lng?: number;
+    radius_km?: number;
+    place_label?: string;
+  }>({});
   const [propertyType, setPropertyType] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [locating, setLocating] = useState(false);
@@ -86,6 +92,12 @@ export function HeroSearchBar() {
     params.set("listing_type", listingType);
     if (selectedState) params.set("state", selectedState);
     if (selectedArea) params.set("area", selectedArea);
+    if (selectedGeo.lat !== undefined && selectedGeo.lng !== undefined) {
+      params.set("lat", String(selectedGeo.lat));
+      params.set("lng", String(selectedGeo.lng));
+      if (selectedGeo.radius_km) params.set("radius_km", String(selectedGeo.radius_km));
+      if (selectedGeo.place_label) params.set("place_label", selectedGeo.place_label);
+    }
     if (propertyType) params.set("property_type", propertyType);
     if (maxPrice) params.set("max_price", maxPrice);
 
@@ -93,6 +105,7 @@ export function HeroSearchBar() {
       area: selectedArea,
       state: selectedState,
       listing_type: listingType,
+      label: selectedGeo.place_label,
     });
     navigate(`/properties?${params.toString()}`);
   }
@@ -125,9 +138,16 @@ export function HeroSearchBar() {
           <UnifiedWhereInput
             state={selectedState}
             area={selectedArea}
+            placeLabel={selectedGeo.place_label}
             onSelect={(loc) => {
               setSelectedState(loc.state);
               setSelectedArea(loc.area);
+              setSelectedGeo({
+                lat: loc.lat,
+                lng: loc.lng,
+                radius_km: loc.radius_km,
+                place_label: loc.place_label,
+              });
             }}
           />
         </div>

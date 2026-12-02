@@ -31,10 +31,12 @@ from ..schemas.property import (
 from ..security import new_id
 from ..services.hydrators import hydrate_properties, hydrate_property_detail
 from ..services.nigeria_locations import (
+    AREA_COORDINATES,
     build_live_catalog_payload,
     canonical_area_name,
     find_nearest_area,
     get_nearby_areas,
+    haversine_km,
     infer_location_from_text,
     is_known_area,
     suggest_closest_areas,
@@ -112,6 +114,14 @@ def _apply_property_filters(
     return stmt
 
 
+def _effective_coords(prop: Property) -> Optional[tuple[float, float]]:
+    if prop.latitude is not None and prop.longitude is not None:
+        return (prop.latitude, prop.longitude)
+    if prop.area and prop.area in AREA_COORDINATES:
+        return AREA_COORDINATES[prop.area]
+    return None
+
+
 @router.get("/search", response_model=PropertySearchResponse)
 def search_public_properties(
     listing_type: Optional[str] = None,
@@ -127,10 +137,18 @@ def search_public_properties(
     featured_only: bool = False,
     q: Optional[str] = None,
     sort: str = "newest",
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+    radius_km: Optional[float] = Query(default=None, gt=0, le=200),
+    place_label: Optional[str] = None,
+    ne_lat: Optional[float] = None,
+    ne_lng: Optional[float] = None,
+    sw_lat: Optional[float] = None,
+    sw_lng: Optional[float] = None,
     current_user: Optional[User] = Depends(get_optional_user),
     session: Session = Depends(get_session),
 ):
-    """Enhanced customer search returning exact matches, backwards price-swap notice, fuzzy area suggestions, and zero-match Closest Options."""
+    """Enhanced customer search with radius & map-bounds geo search, backwards price-swap, fuzzy area suggestions, and zero-match Closest Options."""
     price_swapped = False
     eff_min = min_price
     eff_max = max_price
@@ -138,10 +156,14 @@ def search_public_properties(
         eff_min, eff_max = eff_max, eff_min
         price_swapped = True
 
+    has_bounds = all(v is not None for v in (ne_lat, ne_lng, sw_lat, sw_lng))
+    has_geo_center = lat is not None and lng is not None
+    eff_radius = radius_km or 8.0
+
     area_not_found = False
     area_suggestions: List[AreaSuggestion] = []
     effective_area = area.strip() if area else None
-    if effective_area:
+    if effective_area and not has_geo_center and not has_bounds:
         if is_known_area(effective_area):
             effective_area = canonical_area_name(effective_area)
         else:
@@ -155,9 +177,9 @@ def search_public_properties(
         stmt,
         listing_type=listing_type,
         property_type=property_type,
-        state=state,
-        city=city,
-        area=effective_area,
+        state=None if (has_geo_center or has_bounds) else state,
+        city=None if (has_geo_center or has_bounds) else city,
+        area=None if (has_geo_center or has_bounds) else effective_area,
         min_price=eff_min,
         max_price=eff_max,
         bedrooms=bedrooms,
@@ -165,12 +187,35 @@ def search_public_properties(
         title_verified=title_verified,
         featured_only=featured_only,
         q=q,
-        sort=sort,
+        sort="newest" if sort == "nearest" else sort,
     )
     props = session.exec(stmt).all()
+
+    if has_bounds:
+        min_lat, max_lat = min(sw_lat, ne_lat), max(sw_lat, ne_lat)  # type: ignore[arg-type]
+        min_lng, max_lng = min(sw_lng, ne_lng), max(sw_lng, ne_lng)  # type: ignore[arg-type]
+        bounded: List[Property] = []
+        for p in props:
+            coords = _effective_coords(p)
+            if coords and min_lat <= coords[0] <= max_lat and min_lng <= coords[1] <= max_lng:
+                bounded.append(p)
+        props = bounded
+    elif has_geo_center:
+        with_dist: List[tuple[float, Property]] = []
+        for p in props:
+            coords = _effective_coords(p)
+            if not coords:
+                continue
+            d_km = haversine_km(lat, lng, coords[0], coords[1])  # type: ignore[arg-type]
+            if d_km <= eff_radius:
+                with_dist.append((d_km, p))
+        if sort in {"nearest", "newest"}:
+            with_dist.sort(key=lambda pair: pair[0])
+        props = [pair[1] for pair in with_dist]
+
     uid = current_user.id if current_user else None
 
-    if current_user and any([effective_area, city, state, q, listing_type]):
+    if current_user and any([effective_area, city, state, q, listing_type, place_label]):
         try:
             session.add(
                 UserSearchHistory(
@@ -181,7 +226,7 @@ def search_public_properties(
                     area=effective_area,
                     listing_type=listing_type,
                     max_price=eff_max,
-                    query_text=(q or "").strip(),
+                    query_text=(place_label or q or "").strip(),
                 )
             )
             session.commit()
@@ -198,6 +243,8 @@ def search_public_properties(
             effective_max_price=eff_max,
             area_not_found=area_not_found,
             area_suggestions=area_suggestions,
+            geo_radius_km=eff_radius if has_geo_center else None,
+            geo_label=place_label if has_geo_center else None,
             closest_options=None,
         )
 
@@ -231,7 +278,44 @@ def search_public_properties(
 
     nearby_area_opts: List[NearbyAreaOption] = []
     origin_area = effective_area if effective_area and not area_not_found else None
-    if origin_area:
+    if has_geo_center:
+        expanded_radius = min(max(eff_radius * 3.0, 12.0), 35.0)
+        exp_stmt = select(Property).where(Property.status.in_(["published", "reserved"]))
+        exp_stmt = _apply_property_filters(
+            exp_stmt,
+            listing_type=listing_type,
+            property_type=property_type,
+            min_price=eff_min,
+            max_price=eff_max,
+            bedrooms=bedrooms,
+            furnishing=furnishing,
+            title_verified=title_verified,
+            sort="newest",
+        )
+        exp_candidates: List[tuple[float, Property]] = []
+        for p in session.exec(exp_stmt).all():
+            coords = _effective_coords(p)
+            if not coords:
+                continue
+            d_km = haversine_km(lat, lng, coords[0], coords[1])  # type: ignore[arg-type]
+            if eff_radius < d_km <= expanded_radius:
+                exp_candidates.append((d_km, p))
+        exp_candidates.sort(key=lambda pair: pair[0])
+        top_exp = exp_candidates[:4]
+        hydrated_exp = hydrate_properties(
+            session, [pair[1] for pair in top_exp], current_user_id=uid
+        )
+        for (d_km, _), n_prop in zip(top_exp, hydrated_exp):
+            travel_mins = max(5, int(round((d_km / 22.0) * 60)))
+            nearby_area_opts.append(
+                NearbyAreaOption(
+                    property=n_prop,
+                    from_area=place_label or "selected location",
+                    distance_km=round(d_km, 1),
+                    travel_time_mins=travel_mins,
+                )
+            )
+    elif origin_area:
         neighbors = get_nearby_areas(origin_area, limit=5)
         neighbor_map = {n["area"]: n for n in neighbors}
         if neighbor_map:

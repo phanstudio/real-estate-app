@@ -25,6 +25,7 @@ from .routers import (
     users,
 )
 from .seed import seed_data
+from .services.nigeria_dataset import seed_locations_if_needed
 
 settings = get_settings()
 
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
     Path(settings.uploads_dir).mkdir(parents=True, exist_ok=True)
     create_db_and_tables()
     with Session(engine) as session:
+        seed_locations_if_needed(session)
         seed_data(session)
     yield
 

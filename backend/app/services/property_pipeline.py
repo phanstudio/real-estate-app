@@ -9,6 +9,7 @@ from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
 from ..schemas.property import PropertyCreate, PropertyReviewRequest, PropertyUpdate
 from ..security import new_id
+from .nigeria_dataset import resolve_coordinates_for_place, upsert_location_from_property
 
 
 def _slugify(text: str) -> str:
@@ -66,6 +67,7 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
 
     initial_status = "pending_review" if payload.submit_for_review else "draft"
     now = datetime.utcnow()
+    coords = resolve_coordinates_for_place(session, payload.state, payload.area)
     prop = Property(
         id=new_id(),
         slug=_slugify(f"{payload.title}-{payload.area or payload.city}"),
@@ -84,6 +86,8 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         city=payload.city,
         area=payload.area,
         address=payload.address,
+        latitude=coords[0] if coords else None,
+        longitude=coords[1] if coords else None,
         bedrooms=max(payload.bedrooms, 0),
         bathrooms=max(payload.bathrooms, 0),
         toilets=max(payload.toilets, 0),
@@ -213,6 +217,12 @@ def review_property(
 
     if next_status == "published" and not prop.published_at:
         prop.published_at = now
+    if next_status == "published":
+        if prop.latitude is None or prop.longitude is None:
+            coords = resolve_coordinates_for_place(session, prop.state, prop.area)
+            if coords:
+                prop.latitude, prop.longitude = coords
+        upsert_location_from_property(session, prop)
 
     _log_review(
         session,

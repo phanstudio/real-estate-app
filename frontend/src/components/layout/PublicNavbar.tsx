@@ -29,6 +29,12 @@ export function PublicNavbar() {
   const [qsArea, setQsArea] = useState<string | undefined>(
     searchParams.get("area") || undefined,
   );
+  const [qsGeo, setQsGeo] = useState<{
+    lat?: number;
+    lng?: number;
+    radius_km?: number;
+    place_label?: string;
+  }>({});
   const [qsCategory, setQsCategory] = useState<string>(
     searchParams.get("listing_type") || "",
   );
@@ -58,7 +64,18 @@ export function PublicNavbar() {
     if (qsCategory) sp.set("listing_type", qsCategory);
     if (qsState) sp.set("state", qsState);
     if (qsArea) sp.set("area", qsArea);
-    recordSearchClue({ area: qsArea, state: qsState, listing_type: qsCategory || undefined });
+    if (qsGeo.lat !== undefined && qsGeo.lng !== undefined) {
+      sp.set("lat", String(qsGeo.lat));
+      sp.set("lng", String(qsGeo.lng));
+      if (qsGeo.radius_km) sp.set("radius_km", String(qsGeo.radius_km));
+      if (qsGeo.place_label) sp.set("place_label", qsGeo.place_label);
+    }
+    recordSearchClue({
+      area: qsArea,
+      state: qsState,
+      listing_type: qsCategory || undefined,
+      label: qsGeo.place_label,
+    });
     setQuickSearchOpen(false);
     navigate(`/properties${sp.toString() ? `?${sp.toString()}` : ""}`);
   }
@@ -120,9 +137,16 @@ export function PublicNavbar() {
                 <UnifiedWhereInput
                   state={qsState}
                   area={qsArea}
+                  placeLabel={qsGeo.place_label}
                   onSelect={(loc) => {
                     setQsState(loc.state);
                     setQsArea(loc.area);
+                    setQsGeo({
+                      lat: loc.lat,
+                      lng: loc.lng,
+                      radius_km: loc.radius_km,
+                      place_label: loc.place_label,
+                    });
                   }}
                 />
                 <div className="flex flex-wrap gap-1.5">

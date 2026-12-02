@@ -145,6 +145,9 @@ ARCHITECTURAL_PHOTOS = {
 
 
 def seed_data(session: Session) -> None:
+    from .services.nigeria_dataset import seed_locations_if_needed
+
+    seed_locations_if_needed(session)
     if session.exec(select(User)).first():
         return
 

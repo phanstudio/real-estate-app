@@ -1,17 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useCatalog } from "../../hooks/useCatalog";
-import { catalogApi } from "../../lib/api";
+import { catalogApi, type PlaceSuggestion } from "../../lib/api";
 import { cn } from "../../lib/format";
 import { getRecentSearchClues, setLocationOverride } from "../../lib/search-clues";
-import type { AreaSuggestion, SearchableLocation } from "../../types";
+import type { SearchableLocation } from "../../types";
+
+export interface SelectedWhereLocation {
+  state?: string;
+  area?: string;
+  lat?: number;
+  lng?: number;
+  radius_km?: number;
+  place_label?: string;
+}
 
 interface UnifiedWhereInputProps {
   state?: string;
   area?: string;
+  placeLabel?: string;
   placeholder?: string;
   compact?: boolean;
-  onSelect: (loc: { state?: string; area?: string }) => void;
+  onSelect: (loc: SelectedWhereLocation) => void;
   onClear?: () => void;
   className?: string;
 }
@@ -19,19 +29,21 @@ interface UnifiedWhereInputProps {
 export function UnifiedWhereInput({
   state,
   area,
-  placeholder = "Search area or state (Ikoyi, Maitama, Lagos...)",
+  placeLabel,
+  placeholder = "Search any Nigerian state, LGA, area, or street...",
   compact = false,
   onSelect,
   onClear,
   className,
 }: UnifiedWhereInputProps) {
   const { catalog } = useCatalog();
-  const displayValue = area && state ? `${area}, ${state}` : area || state || "";
+  const displayValue = placeLabel || (area && state ? `${area}, ${state}` : area || state || "");
   const [query, setQuery] = useState(displayValue);
   const [open, setOpen] = useState(false);
   const [locating, setLocating] = useState(false);
   const [geoNote, setGeoNote] = useState("");
-  const [fuzzySuggestions, setFuzzySuggestions] = useState<AreaSuggestion[]>([]);
+  const [remotePlaces, setRemotePlaces] = useState<PlaceSuggestion[]>([]);
+  const [searchingPlaces, setSearchingPlaces] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -71,42 +83,65 @@ export function UnifiedWhereInput({
     return fallback;
   }, [catalog.locations, catalog.searchable_locations]);
 
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q || q === displayValue.toLowerCase()) {
-      // Prioritize destinations with live inventory
-      const withInventory = allDestinations.filter((d) => d.count > 0);
-      return (withInventory.length > 0 ? withInventory : allDestinations).slice(0, 8);
-    }
-    return allDestinations
-      .filter(
-        (d) =>
-          d.label.toLowerCase().includes(q) ||
-          (d.city && d.city.toLowerCase().includes(q)) ||
-          d.state.toLowerCase().includes(q),
-      )
-      .slice(0, 8);
-  }, [allDestinations, displayValue, query]);
+  const localDefaultSuggestions = useMemo(() => {
+    const withInventory = allDestinations.filter((d) => d.count > 0);
+    return (withInventory.length > 0 ? withInventory : allDestinations).slice(0, 8);
+  }, [allDestinations]);
 
+  // Debounced full Nigeria places search (all 36+FCT + LGAs + aliases + cached Photon/Google/Mapbox geocoder)
   useEffect(() => {
     const q = query.trim();
-    if (!open || !q || q === displayValue || filtered.length > 0) {
-      setFuzzySuggestions([]);
+    if (!open || q.length < 2 || q === displayValue) {
       return;
     }
     let active = true;
-    catalogApi
-      .suggestAreas(q, 4)
-      .then((res) => {
-        if (active) setFuzzySuggestions(res.suggestions);
-      })
-      .catch(() => {});
+    const timer = window.setTimeout(() => {
+      setSearchingPlaces(true);
+      catalogApi
+        .searchPlaces(q, 8)
+        .then((res) => {
+          if (active) setRemotePlaces(res.places);
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setSearchingPlaces(false);
+        });
+    }, 220);
+
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [displayValue, filtered.length, open, query]);
+  }, [displayValue, open, query]);
 
   const recentClues = open ? getRecentSearchClues() : [];
+  const isTypingQuery = Boolean(query.trim() && query.trim() !== displayValue);
+
+  function selectPlace(item: PlaceSuggestion) {
+    // If it has direct local listings or is a state, filter cleanly by state/area.
+    // Otherwise use coordinates + 8km radius so streets/LGAs/new estates return nearby homes!
+    if (item.source === "local" && (item.count > 0 || item.level === "state")) {
+      onSelect({
+        state: item.state,
+        area: item.area ?? undefined,
+      });
+    } else if (typeof item.latitude === "number" && typeof item.longitude === "number") {
+      onSelect({
+        state: item.state !== "Nigeria" ? item.state : undefined,
+        area: item.area ?? undefined,
+        lat: item.latitude,
+        lng: item.longitude,
+        radius_km: item.level === "lga" ? 15 : 8,
+        place_label: item.label,
+      });
+    } else {
+      onSelect({
+        state: item.state !== "Nigeria" ? item.state : undefined,
+        area: item.area ?? undefined,
+      });
+    }
+    setOpen(false);
+  }
 
   function handleNearMe() {
     if (!navigator.geolocation) {
@@ -121,10 +156,23 @@ export function UnifiedWhereInput({
           const res = await catalogApi.nearestArea(pos.coords.latitude, pos.coords.longitude);
           if (res.match) {
             setLocationOverride({ area: res.match.area, state: res.match.state });
-            onSelect({ area: res.match.area, state: res.match.state });
+            onSelect({
+              area: res.match.area,
+              state: res.match.state,
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              radius_km: 10,
+              place_label: res.match.area,
+            });
             setOpen(false);
           } else {
-            setGeoNote("No nearby listed area found.");
+            onSelect({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude,
+              radius_km: 15,
+              place_label: "Near you",
+            });
+            setOpen(false);
           }
         } catch {
           setGeoNote("Unable to detect nearest area.");
@@ -158,24 +206,30 @@ export function UnifiedWhereInput({
             setOpen(true);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && filtered.length > 0 && open) {
-              e.preventDefault();
-              const top = filtered[0];
-              onSelect({ state: top.state, area: top.area ?? undefined });
-              setOpen(false);
+            if (e.key === "Enter" && open) {
+              if (isTypingQuery && remotePlaces.length > 0) {
+                e.preventDefault();
+                selectPlace(remotePlaces[0]);
+              } else if (!isTypingQuery && localDefaultSuggestions.length > 0) {
+                e.preventDefault();
+                const top = localDefaultSuggestions[0];
+                onSelect({ state: top.state, area: top.area ?? undefined });
+                setOpen(false);
+              }
             }
           }}
           placeholder={placeholder}
           className="w-full bg-transparent text-xs font-medium text-ink outline-none placeholder:font-normal placeholder:text-ink-faint sm:text-sm"
         />
-        {(query || area || state) && (
+        {(query || area || state || placeLabel) && (
           <button
             type="button"
             aria-label="Clear location"
             onClick={() => {
               setQuery("");
+              setRemotePlaces([]);
               onClear?.();
-              onSelect({ state: undefined, area: undefined });
+              onSelect({});
             }}
             className="rounded-full p-1 text-ink-faint hover:bg-stone hover:text-ink"
           >
@@ -185,7 +239,7 @@ export function UnifiedWhereInput({
       </div>
 
       {open && (
-        <div className="absolute left-0 z-50 mt-2 w-full min-w-[290px] overflow-hidden rounded-3xl border border-line bg-white p-2 shadow-xl">
+        <div className="absolute left-0 z-50 mt-2 w-full min-w-[300px] overflow-hidden rounded-3xl border border-line bg-white p-2 shadow-xl">
           <button
             type="button"
             onClick={handleNearMe}
@@ -198,12 +252,12 @@ export function UnifiedWhereInput({
             <div>
               <p className="font-semibold">{locating ? "Finding nearby..." : "Near me"}</p>
               <p className="text-[11px] text-ink-muted">
-                {geoNote || "Use your current location to match the closest area"}
+                {geoNote || "Search properties near your current location"}
               </p>
             </div>
           </button>
 
-          {recentClues.length > 0 && (!query || query === displayValue) && (
+          {recentClues.length > 0 && !isTypingQuery && (
             <div className="mt-1 border-t border-line pt-2">
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
                 Recent Searches
@@ -228,11 +282,52 @@ export function UnifiedWhereInput({
 
           <div className="mt-1 border-t border-line pt-2">
             <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
-              {filtered.length > 0 ? "Destinations" : "Closest Listed Areas"}
+              {isTypingQuery
+                ? searchingPlaces
+                  ? "Searching all Nigerian locations..."
+                  : "All Matching Places across Nigeria"
+                : "Popular Destinations"}
             </p>
-            <div className="max-h-60 overflow-y-auto">
-              {filtered.length > 0 ? (
-                filtered.map((item) => (
+            <div className="max-h-64 overflow-y-auto">
+              {isTypingQuery ? (
+                remotePlaces.length > 0 ? (
+                  remotePlaces.map((item) => (
+                    <button
+                      key={`${item.source}-${item.label}`}
+                      type="button"
+                      onClick={() => selectPlace(item)}
+                      className="flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition-colors hover:bg-stone"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <MapPin size={14} className="shrink-0 text-ink-muted" />
+                        <span>
+                          <strong className="font-medium text-ink">{item.label}</strong>
+                          <span className="block text-[11px] text-ink-faint capitalize">
+                            {item.level}
+                            {item.source !== "local" ? " · Nearby radius search" : ""}
+                          </span>
+                        </span>
+                      </span>
+                      {item.count > 0 ? (
+                        <span className="shrink-0 rounded-full bg-stone px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                          {item.count} {item.count === 1 ? "listing" : "listings"}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 rounded-full border border-line px-2 py-0.5 text-[10px] text-ink-faint">
+                          Nearby
+                        </span>
+                      )}
+                    </button>
+                  ))
+                ) : (
+                  <p className="px-3 py-3 text-xs text-ink-muted">
+                    {searchingPlaces
+                      ? "Searching states, LGAs & streets..."
+                      : "Keep typing a state, LGA, district, or street in Nigeria."}
+                  </p>
+                )
+              ) : (
+                localDefaultSuggestions.map((item) => (
                   <button
                     key={`${item.type}-${item.label}`}
                     type="button"
@@ -259,32 +354,6 @@ export function UnifiedWhereInput({
                     </span>
                   </button>
                 ))
-              ) : fuzzySuggestions.length > 0 ? (
-                fuzzySuggestions.map((s) => (
-                  <button
-                    key={`${s.state}-${s.area}`}
-                    type="button"
-                    onClick={() => {
-                      onSelect({ state: s.state, area: s.area });
-                      setOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left text-xs transition-colors hover:bg-stone"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <MapPin size={14} className="shrink-0 text-amber-700" />
-                      <span>
-                        <strong className="font-medium text-ink">
-                          {s.area}, {s.state}
-                        </strong>
-                        <span className="block text-[11px] text-ink-faint">{s.city}</span>
-                      </span>
-                    </span>
-                  </button>
-                ))
-              ) : (
-                <p className="px-3 py-3 text-xs text-ink-muted">
-                  No matching Nigerian locations found.
-                </p>
               )}
             </div>
           </div>

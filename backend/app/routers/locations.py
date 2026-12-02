@@ -2,7 +2,9 @@ from fastapi import APIRouter, Depends, Query
 from sqlmodel import Session, select
 
 from ..database import get_session
+from ..models.location import Location
 from ..models.property import Property
+from ..services.geocoder import search_places
 from ..services.nigeria_locations import (
     build_live_catalog_payload,
     find_nearest_area,
@@ -17,7 +19,19 @@ def get_locations_and_catalog(session: Session = Depends(get_session)):
     published = session.exec(
         select(Property).where(Property.status.in_(["published", "reserved"]))
     ).all()
-    return build_live_catalog_payload(published)
+    db_locations = session.exec(select(Location)).all()
+    return build_live_catalog_payload(published, db_locations=db_locations)
+
+
+@router.get("/places")
+def search_all_places(
+    q: str = Query(default=""),
+    limit: int = Query(default=8, ge=1, le=20),
+    external: bool = True,
+    session: Session = Depends(get_session),
+):
+    """Unified all-Nigeria autocomplete across 36 States + FCT + LGAs + estates + cached geocoder."""
+    return {"query": q, "places": search_places(session, q, limit=limit, allow_external=external)}
 
 
 @router.get("/area-suggest")
