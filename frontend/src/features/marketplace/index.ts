@@ -1,3 +1,4 @@
+export * from "./AboutSection";
 export * from "./HeroSection";
 export * from "./HeroSearchBar";
 export * from "./FeaturedProjectsShowcase";

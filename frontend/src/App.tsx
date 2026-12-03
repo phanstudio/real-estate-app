@@ -12,6 +12,7 @@ import { AdminPropertiesPage } from "./pages/admin/AdminPropertiesPage";
 import { AdminReviewQueuePage } from "./pages/admin/AdminReviewQueuePage";
 import { AdminUsersRbacPage } from "./pages/admin/AdminUsersRbacPage";
 import { MessagesPage } from "./pages/messages/MessagesPage";
+import { AboutPage } from "./pages/public/AboutPage";
 import { HomePage } from "./pages/public/HomePage";
 import { ListingsPage } from "./pages/public/ListingsPage";
 import { LoginPage } from "./pages/public/LoginPage";
@@ -35,6 +36,7 @@ export default function App() {
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<HomePage />} />
+            <Route path="about" element={<AboutPage />} />
             <Route path="properties" element={<ListingsPage />} />
             <Route path="properties/:slug" element={<PropertyDetailPage />} />
             <Route path="login" element={<LoginPage />} />

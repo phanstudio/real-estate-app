@@ -8,8 +8,9 @@ export function PublicFooter() {
         <div className="md:col-span-2">
           <JajaRentBrand size={32} />
           <p className="mt-3 max-w-md text-sm leading-relaxed text-ink-muted">
-            Architectural Nigerian real estate marketplace built around verified land titles,
-            transparent ₦ fee breakdowns, and admin-reviewed property listings.
+            JajaRent connects buyers with sellers and renters with landlords and agents across
+            Nigeria. Browse homes for sale or rent, compare prices and locations, and arrange
+            viewings with confidence.
           </p>
         </div>
 
@@ -40,8 +41,15 @@ export function PublicFooter() {
         </div>
 
         <div>
-          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">Portals</h4>
+          <h4 className="text-xs font-semibold uppercase tracking-wider text-ink">
+            Company &amp; Portals
+          </h4>
           <ul className="mt-3 space-y-2 text-sm text-ink-muted">
+            <li>
+              <Link to="/about" className="hover:text-ink">
+                About JajaRent
+              </Link>
+            </li>
             <li>
               <Link to="/register" className="hover:text-ink">
                 Register as Agent / Landlord

@@ -16,11 +16,11 @@ export function HeroSection() {
           <div className="relative z-10 grid items-end gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <h1 className="font-display text-4xl font-semibold tracking-tight text-white sm:text-6xl lg:leading-[1.03]">
-                A Modern Nigerian Real Estate Firm.
+                Find your next home in Nigeria, simply.
               </h1>
               <p className="max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
-                We curate architectural homes, titled plots, and commercial developments across Lagos,
-                Abuja, and Port Harcourt.
+                Browse homes for sale or rent, compare prices and locations, and contact sellers,
+                landlords, and agents directly to arrange viewings.
               </p>
             </div>
           </div>

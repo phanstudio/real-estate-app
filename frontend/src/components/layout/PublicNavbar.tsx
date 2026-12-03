@@ -197,6 +197,17 @@ export function PublicNavbar() {
                 </Link>
               );
             })}
+            <Link
+              to="/about"
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-sm transition-colors",
+                location.pathname === "/about"
+                  ? "bg-stone font-semibold text-ink"
+                  : "text-ink-muted hover:bg-stone/70 hover:text-ink",
+              )}
+            >
+              About
+            </Link>
           </nav>
         )}
 
@@ -257,6 +268,17 @@ export function PublicNavbar() {
               {item.label}
             </Link>
           ))}
+          <Link
+            to="/about"
+            className={cn(
+              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium",
+              location.pathname === "/about"
+                ? "border-brand bg-brand text-white"
+                : "border-line bg-white text-ink-muted hover:text-ink",
+            )}
+          >
+            About
+          </Link>
         </div>
       )}
     </header>
