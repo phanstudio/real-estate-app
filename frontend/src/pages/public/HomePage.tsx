@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RefreshCw, WifiOff } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  AboutSection,
+  // AboutSection,
   CityBentoGrid,
   HeroSection,
   PropertyCard,
@@ -198,7 +198,7 @@ export function HomePage() {
 
       <ServicesAccordion />
 
-      <AboutSection />
+      {/* <AboutSection /> */}
     </div>
   );
 }
