@@ -179,7 +179,7 @@ export function PublicNavbar() {
             )}
           </div>
         ) : (
-          <nav className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Property categories" className="hidden items-center gap-1 lg:flex">
             {NAV_ITEMS.map((item) => {
               const isSelected = activeListingType === item.key;
               return (
@@ -197,21 +197,22 @@ export function PublicNavbar() {
                 </Link>
               );
             })}
-            <Link
-              to="/about"
-              className={cn(
-                "rounded-full px-3.5 py-1.5 text-sm transition-colors",
-                location.pathname === "/about"
-                  ? "bg-stone font-semibold text-ink"
-                  : "text-ink-muted hover:bg-stone/70 hover:text-ink",
-              )}
-            >
-              About
-            </Link>
           </nav>
         )}
 
         <div className="flex items-center gap-2">
+          <Link
+            to="/about"
+            className={cn(
+              "hidden items-center rounded-full px-3 py-1.5 text-sm transition-colors md:inline-flex",
+              location.pathname === "/about"
+                ? "bg-stone font-semibold text-ink"
+                : "text-ink-muted hover:bg-stone/70 hover:text-ink",
+            )}
+          >
+            About
+          </Link>
+          <span className="hidden h-5 w-px bg-line md:block" aria-hidden="true" />
           {/* {!user && (
             <Link
               to="/register"
@@ -268,13 +269,14 @@ export function PublicNavbar() {
               {item.label}
             </Link>
           ))}
+          <span className="mx-1 h-4 w-px shrink-0 bg-line md:hidden" aria-hidden="true" />
           <Link
             to="/about"
             className={cn(
-              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium",
+              "shrink-0 rounded-full border px-3 py-1 text-xs font-medium md:hidden",
               location.pathname === "/about"
-                ? "border-brand bg-brand text-white"
-                : "border-line bg-white text-ink-muted hover:text-ink",
+                ? "border-ink bg-ink text-white"
+                : "border-transparent bg-stone/60 text-ink-muted hover:text-ink",
             )}
           >
             About
