@@ -32,8 +32,8 @@ export function HomePage() {
   const [latest, setLatest] = useState<Property[]>([]);
   const [intentTab, setIntentTab] = useState("all");
   const [initialLoading, setInitialLoading] = useState(true);
-  const [_, setOfflineBanner] = useState(false);
-  const [_, setRetrying] = useState(false);
+  const [_offlineBanner, setOfflineBanner] = useState(false);
+  const [_retrying, setRetrying] = useState(false);
 
   const loadHome = useCallback(async (overrideLoc?: { area?: string; state?: string }) => {
     setRetrying(true);
