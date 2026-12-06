@@ -35,7 +35,7 @@ export function DashboardTopbar({ onOpenMobileMenu }: DashboardTopbarProps) {
           </svg>
         </button>
         <span className="inline-flex items-center rounded-full bg-black/5 px-3 py-1 text-xs font-medium capitalize text-ink">
-          {user?.role} workspace
+          Workspace
         </span>
         {user?.agency_name && (
           <span className="hidden text-xs text-ink-muted sm:inline">· {user.agency_name}</span>
