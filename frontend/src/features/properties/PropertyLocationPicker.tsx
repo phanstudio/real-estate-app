@@ -17,6 +17,16 @@ import { Combobox, type ComboboxOption } from "../../components/ui";
 import { useCatalog } from "../../hooks/useCatalog";
 import { catalogApi, type PlaceSuggestion } from "../../lib/api";
 import { cn } from "../../lib/format";
+import {
+  MAPBOX_STANDARD_STYLE,
+  getMapboxLightPreset,
+  getMapboxToken,
+  loadMapboxGl,
+  resolveConfiguredMapProvider,
+  type MapboxGlNamespace,
+  type MapboxMapInstance,
+  type MapboxMarkerInstance,
+} from "../../lib/mapbox";
 import type { PropertyPayload } from "../../types";
 
 interface PropertyLocationPickerProps {
@@ -35,6 +45,16 @@ interface DetectedPinPlace {
 
 const NIGERIA_CENTER: [number, number] = [9.0765, 7.3986];
 const HOUSE_PREFIX_RE = /^(?:plot|no\.?|number|house|flat|block)?\s*\d+[a-z]?(?:\/\d+)?[\s,.-]+/i;
+
+function createPinElement(): HTMLDivElement {
+  const el = document.createElement("div");
+  el.style.cssText =
+    "width:28px;height:28px;border-radius:999px;background:#023A2F;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,0.32);display:flex;align-items:center;justify-content:center;cursor:grab;";
+  const dot = document.createElement("div");
+  dot.style.cssText = "width:8px;height:8px;border-radius:999px;background:#FE9A4E;";
+  el.appendChild(dot);
+  return el;
+}
 
 function createPinIcon() {
   return L.divIcon({
@@ -71,6 +91,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
   const [pinDetected, setPinDetected] = useState<DetectedPinPlace | null>(null);
   const [statusNote, setStatusNote] = useState("");
   const [mapUnavailable, setMapUnavailable] = useState(false);
+  const [mapReadyTick, setMapReadyTick] = useState(0);
 
   const searchContainerRef = useRef<HTMLDivElement | null>(null);
   const searchDropdownRef = useRef<HTMLDivElement | null>(null);
@@ -83,6 +104,9 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
+  const mapboxMapRef = useRef<MapboxMapInstance | null>(null);
+  const mapboxMarkerRef = useRef<MapboxMarkerInstance | null>(null);
+  const mapboxLibRef = useRef<MapboxGlNamespace | null>(null);
   const fromMapInteractionRef = useRef(false);
   const pendingTargetZoomRef = useRef<number | null>(null);
 
@@ -367,75 +391,214 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
     };
   }, [areaOpen, form.area, form.state]);
 
-  // Initialize Leaflet map ONCE on mount
+  // Initialize map (Mapbox Standard Dusk with automatic Leaflet + OSM fallback) ONCE on mount
   useEffect(() => {
     const container = mapContainerRef.current;
-    if (!container || mapRef.current) return;
+    if (!container || mapRef.current || mapboxMapRef.current) return;
 
+    let cancelled = false;
     const initialForm = formRef.current;
     const hasInitialCoords =
       typeof initialForm.latitude === "number" && typeof initialForm.longitude === "number";
-    const initialCenter: [number, number] = hasInitialCoords
-      ? [initialForm.latitude as number, initialForm.longitude as number]
-      : NIGERIA_CENTER;
-    const initialZoom = hasInitialCoords ? 13 : 6;
+    const initialLat = hasInitialCoords ? (initialForm.latitude as number) : NIGERIA_CENTER[0];
+    const initialLng = hasInitialCoords ? (initialForm.longitude as number) : NIGERIA_CENTER[1];
+    const initialLeafletZoom = hasInitialCoords ? 13 : 6;
 
-    const provider = (import.meta.env.VITE_MAP_PROVIDER ?? "osm").toLowerCase();
-    const mapboxToken = import.meta.env.VITE_MAPBOX_TOKEN as string | undefined;
-    const useMapbox = provider === "mapbox" && Boolean(mapboxToken);
-
-    const tileUrl = useMapbox
-      ? `https://api.mapbox.com/styles/v1/mapbox/light-v11/tiles/{z}/{x}/{y}?access_token=${mapboxToken}`
-      : "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-    const attribution = useMapbox
-      ? "&copy; Mapbox &copy; OpenStreetMap"
-      : "&copy; OpenStreetMap contributors";
-
-    const map = L.map(container, {
-      center: initialCenter,
-      zoom: initialZoom,
-      scrollWheelZoom: true,
-      wheelDebounceTime: 40,
-      wheelPxPerZoomLevel: 60,
-    });
-    mapRef.current = map;
-
-    let tileErrors = 0;
-    const tiles = L.tileLayer(tileUrl, { attribution, maxZoom: 18 });
-    tiles.on("tileerror", () => {
-      tileErrors += 1;
-      if (tileErrors >= 4) {
-        setMapUnavailable(true);
-      }
-    });
-    tiles.addTo(map);
-
-    map.on("click", (evt: L.LeafletMouseEvent) => {
-      const lat = Number(evt.latlng.lat.toFixed(6));
-      const lng = Number(evt.latlng.lng.toFixed(6));
-      fromMapInteractionRef.current = true;
-      onUpdateRef.current({ latitude: lat, longitude: lng });
-      void resolvePinAddressRef.current(lat, lng, {
-        autoFill: autoFillFromPinRef.current,
-        fillAll: true,
-        preserveZoom: true,
+    const initLeafletOsm = () => {
+      if (cancelled || !mapContainerRef.current || mapRef.current) return;
+      mapContainerRef.current.innerHTML = "";
+      const map = L.map(mapContainerRef.current, {
+        center: [initialLat, initialLng],
+        zoom: initialLeafletZoom,
+        scrollWheelZoom: true,
+        wheelDebounceTime: 40,
+        wheelPxPerZoomLevel: 60,
       });
-    });
+      mapRef.current = map;
+
+      let tileErrors = 0;
+      const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 18,
+      });
+      tiles.on("tileerror", () => {
+        tileErrors += 1;
+        if (tileErrors >= 4) {
+          setMapUnavailable(true);
+        }
+      });
+      tiles.addTo(map);
+
+      map.on("click", (evt: L.LeafletMouseEvent) => {
+        const lat = Number(evt.latlng.lat.toFixed(6));
+        const lng = Number(evt.latlng.lng.toFixed(6));
+        fromMapInteractionRef.current = true;
+        onUpdateRef.current({ latitude: lat, longitude: lng });
+        void resolvePinAddressRef.current(lat, lng, {
+          autoFill: autoFillFromPinRef.current,
+          fillAll: true,
+          preserveZoom: true,
+        });
+      });
+
+      setMapReadyTick((t) => t + 1);
+    };
+
+    const provider = resolveConfiguredMapProvider();
+    const token = getMapboxToken();
+
+    if (provider === "mapbox" && token) {
+      loadMapboxGl()
+        .then((mapboxgl) => {
+          if (cancelled || !mapContainerRef.current) return;
+          const preset = getMapboxLightPreset();
+          mapboxgl.accessToken = token;
+          mapboxLibRef.current = mapboxgl;
+
+          const mbMap = new mapboxgl.Map({
+            container: mapContainerRef.current,
+            style: MAPBOX_STANDARD_STYLE,
+            config: {
+              basemap: {
+                lightPreset: preset,
+              },
+            },
+            center: [initialLng, initialLat],
+            zoom: hasInitialCoords ? 12 : 5,
+          });
+          mapboxMapRef.current = mbMap;
+          mbMap.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "top-right");
+
+          let loaded = false;
+          mbMap.on("load", () => {
+            loaded = true;
+          });
+          mbMap.on("style.load", () => {
+            try {
+              mbMap.setConfigProperty?.("basemap", "lightPreset", preset);
+            } catch {
+              // Ignore if style config is already applied
+            }
+          });
+          mbMap.on("error", (evt) => {
+            const status = evt.error?.status;
+            const msg = (evt.error?.message || "").toLowerCase();
+            const isAuthOrStyleFailure =
+              status === 401 ||
+              status === 403 ||
+              msg.includes("unauthorized") ||
+              msg.includes("access token");
+            if (!cancelled && (!loaded || isAuthOrStyleFailure)) {
+              mapboxMarkerRef.current?.remove();
+              mapboxMarkerRef.current = null;
+              mapboxMapRef.current?.remove();
+              mapboxMapRef.current = null;
+              initLeafletOsm();
+            }
+          });
+
+          mbMap.on("click", (evt) => {
+            if (!evt.lngLat) return;
+            const lat = Number(evt.lngLat.lat.toFixed(6));
+            const lng = Number(evt.lngLat.lng.toFixed(6));
+            fromMapInteractionRef.current = true;
+            onUpdateRef.current({ latitude: lat, longitude: lng });
+            void resolvePinAddressRef.current(lat, lng, {
+              autoFill: autoFillFromPinRef.current,
+              fillAll: true,
+              preserveZoom: true,
+            });
+          });
+
+          setMapReadyTick((t) => t + 1);
+        })
+        .catch(() => {
+          if (!cancelled) initLeafletOsm();
+        });
+    } else {
+      initLeafletOsm();
+    }
 
     return () => {
+      cancelled = true;
+      mapboxMarkerRef.current?.remove();
+      mapboxMarkerRef.current = null;
+      mapboxMapRef.current?.remove();
+      mapboxMapRef.current = null;
+      mapboxLibRef.current = null;
+
       markerRef.current?.remove();
       markerRef.current = null;
-      map.remove();
+      mapRef.current?.remove();
       mapRef.current = null;
     };
   }, []);
 
   // Sync marker position & view when coordinates update
   useEffect(() => {
+    const hasCoords = typeof form.latitude === "number" && typeof form.longitude === "number";
+
+    const mbMap = mapboxMapRef.current;
+    const mapboxgl = mapboxLibRef.current;
+    if (mbMap && mapboxgl) {
+      if (!hasCoords) {
+        if (mapboxMarkerRef.current) {
+          mapboxMarkerRef.current.remove();
+          mapboxMarkerRef.current = null;
+        }
+        return;
+      }
+
+      const lat = form.latitude as number;
+      const lng = form.longitude as number;
+
+      if (!mapboxMarkerRef.current) {
+        const marker = new mapboxgl.Marker({
+          element: createPinElement(),
+          draggable: true,
+        })
+          .setLngLat([lng, lat])
+          .addTo(mbMap);
+        marker.on("dragend", () => {
+          const pos = marker.getLngLat();
+          const nextLat = Number(pos.lat.toFixed(6));
+          const nextLng = Number(pos.lng.toFixed(6));
+          fromMapInteractionRef.current = true;
+          onUpdateRef.current({
+            latitude: nextLat,
+            longitude: nextLng,
+          });
+          void resolvePinAddressRef.current(nextLat, nextLng, {
+            autoFill: autoFillFromPinRef.current,
+            fillAll: true,
+            preserveZoom: true,
+          });
+        });
+        mapboxMarkerRef.current = marker;
+      } else {
+        mapboxMarkerRef.current.setLngLat([lng, lat]);
+      }
+
+      if (fromMapInteractionRef.current) {
+        fromMapInteractionRef.current = false;
+        pendingTargetZoomRef.current = null;
+        return;
+      }
+
+      const requestedZoom = pendingTargetZoomRef.current;
+      pendingTargetZoomRef.current = null;
+
+      if (requestedZoom !== null) {
+        mbMap.easeTo({ center: [lng, lat], zoom: Math.max(1, requestedZoom - 1), duration: 500 });
+      } else {
+        mbMap.easeTo({ center: [lng, lat], duration: 400 });
+      }
+      return;
+    }
+
     const map = mapRef.current;
     if (!map) return;
 
-    const hasCoords = typeof form.latitude === "number" && typeof form.longitude === "number";
     if (!hasCoords) {
       if (markerRef.current) {
         markerRef.current.remove();
@@ -486,7 +649,7 @@ export function PropertyLocationPicker({ form, onUpdate }: PropertyLocationPicke
     } else {
       map.panTo([lat, lng], { animate: true });
     }
-  }, [form.latitude, form.longitude]);
+  }, [form.latitude, form.longitude, mapReadyTick]);
 
   function applyPlaceSuggestion(item: PlaceSuggestion) {
     const current = formRef.current;
