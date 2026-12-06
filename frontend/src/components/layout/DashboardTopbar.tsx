@@ -10,7 +10,7 @@ export function DashboardTopbar() {
     <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-black/[0.07] bg-white/65 px-4 backdrop-blur-xl sm:px-8">
       <div className="flex items-center gap-3">
         <span className="inline-flex items-center rounded-full bg-black/5 px-3 py-1 text-xs font-medium capitalize text-ink">
-          {user?.role} workspace
+          workspace
         </span>
         {user?.agency_name && (
           <span className="hidden text-xs text-ink-muted sm:inline">· {user.agency_name}</span>
