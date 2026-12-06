@@ -485,12 +485,13 @@ export function StudioPropertyEditorPage() {
       return;
     }
 
-    const fallbackState = form.state.trim() || "Lagos";
+    const trimmedState = form.state.trim();
+    const trimmedArea = form.area.trim();
     const payload: PropertyPayload = {
       ...form,
-      state: submitForReview ? form.state.trim() : fallbackState,
-      area: form.area.trim(),
-      city: form.city.trim() || form.area.trim() || fallbackState,
+      state: trimmedState,
+      area: trimmedArea,
+      city: form.city.trim() || trimmedArea || trimmedState,
       address: form.address.trim(),
     };
 

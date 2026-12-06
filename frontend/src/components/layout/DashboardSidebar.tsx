@@ -129,23 +129,12 @@ export function DashboardSidebar({
 
   const canCollapseGroups = visibleSections.length >= 3;
 
-  // Ensure the group containing the active route stays expanded
-  useEffect(() => {
-    const activeSection = visibleSections.find((section) =>
+  const activeSectionId = useMemo(() => {
+    const active = visibleSections.find((section) =>
       section.items.some((item) => isItemActiveForPath(item, pathname)),
     );
-    if (activeSection && collapsedGroups[activeSection.id]) {
-      setCollapsedGroups((prev) => {
-        const next = { ...prev, [activeSection.id]: false };
-        try {
-          localStorage.setItem(COLLAPSED_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
-        return next;
-      });
-    }
-  }, [pathname, visibleSections, collapsedGroups]);
+    return active?.id ?? null;
+  }, [visibleSections, pathname]);
 
   function toggleGroup(sectionId: string) {
     setCollapsedGroups((prev) => {
@@ -198,7 +187,10 @@ export function DashboardSidebar({
 
         <nav className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-2">
           {visibleSections.map((section, idx) => {
-            const isCollapsed = canCollapseGroups && Boolean(collapsedGroups[section.id]);
+            const isCollapsed =
+              canCollapseGroups &&
+              activeSectionId !== section.id &&
+              Boolean(collapsedGroups[section.id]);
 
             return (
               <div
