@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GlassBentoCard, StatusPill } from "../../components/ui";
-import { PriorityRebookModal } from "../../features/deals";
+import { PriorityRebookModal, TransactionDetailDrawer } from "../../features/deals";
 import { ReviewModal } from "../../features/reviews/ReviewModal";
 import {
   inspectionsApi,
@@ -21,6 +21,7 @@ import {
   propertiesApi,
   reviewsApi,
   transactionsApi,
+  type ReviewItem,
   type ReviewPromptItem,
 } from "../../lib/api";
 import { formatDate, formatDateTime, formatNaira } from "../../lib/format";
@@ -41,36 +42,48 @@ export function CustomerPortalPage() {
   const [saved, setSaved] = useState<SavedPropertyItem[]>([]);
   const [alerts, setAlerts] = useState<SearchAlertItem[]>([]);
   const [prompts, setPrompts] = useState<ReviewPromptItem[]>([]);
+  const [myReviews, setMyReviews] = useState<ReviewItem[]>([]);
+  const [mobileTab, setMobileTab] = useState<"offers" | "deals" | "inspections" | "saved" | "alerts" | "reviews">("offers");
   const [activePrompt, setActivePrompt] = useState<ReviewPromptItem | null>(null);
   const [rebookInsp, setRebookInsp] = useState<Inspection | null>(null);
+  const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
   const [toast, setToast] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
 
-  function load() {
-    offersApi.list().then(setOffers).catch(() => { });
-    transactionsApi.listMine().then(setTxns).catch(() => { });
-    inspectionsApi
-      .list()
-      .then((rows) => {
-        setInspections(rows);
-        const deepRebookId = searchParams.get("priority_rebook");
-        if (deepRebookId) {
-          const match = rows.find((r) => r.id === deepRebookId && r.priority_rebook_eligible);
-          if (match) setRebookInsp(match);
-        }
-      })
-      .catch(() => { });
-    propertiesApi.listSaved().then(setSaved).catch(() => { });
-    propertiesApi.listAlerts().then(setAlerts).catch(() => { });
-    reviewsApi.listPendingPrompts().then(setPrompts).catch(() => { });
-  }
+  const load = useCallback(() => {
+    offersApi.list().then(setOffers).catch(() => {});
+    transactionsApi.listMine().then(setTxns).catch(() => {});
+    inspectionsApi.list().then(setInspections).catch(() => {});
+    propertiesApi.listSaved().then(setSaved).catch(() => {});
+    propertiesApi.listAlerts().then(setAlerts).catch(() => {});
+    reviewsApi.listPendingPrompts().then(setPrompts).catch(() => {});
+    reviewsApi.listMine().then(setMyReviews).catch(() => {});
+  }, []);
 
   useEffect(() => {
     load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [load]);
+
+  useEffect(() => {
+    const deepRebookId = searchParams.get("priority_rebook");
+    if (deepRebookId && inspections.length > 0) {
+      const match = inspections.find(
+        (r) => r.id === deepRebookId && r.priority_rebook_eligible,
+      );
+      if (match) setRebookInsp(match);
+    }
+    const reviewInspId = searchParams.get("review_inspection");
+    if (reviewInspId && prompts.length > 0) {
+      const matchPrompt = prompts.find((p) => p.inspection_id === reviewInspId);
+      if (matchPrompt) setActivePrompt(matchPrompt);
+    }
+  }, [searchParams, inspections, prompts]);
 
   const activeOffersCount = offers.filter(
-    (o) => o.status === "submitted" || o.status === "accepted",
+    (o) =>
+      o.status === "submitted" ||
+      o.status === "accepted" ||
+      o.status === "payment_pending_verification",
   ).length;
   const upcomingInspectionsCount = inspections.filter(
     (i) => i.status === "requested" || i.status === "confirmed",
@@ -137,6 +150,11 @@ export function CustomerPortalPage() {
           {toast}
         </div>
       )}
+      {errorMsg && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-danger">
+          {errorMsg}
+        </div>
+      )}
 
       {prompts.length > 0 && (
         <div className="space-y-2.5">
@@ -183,7 +201,44 @@ export function CustomerPortalPage() {
         </div>
       )}
 
-      <GlassBentoCard title={`My Offers & Reservations (${offers.length})`} icon={<HandCoins size={15} />}>
+      {/* Mobile Pill Tab Switcher (prevents 6-section vertical scroll on phones) */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar md:hidden">
+        {(
+          [
+            { key: "offers", label: "Offers", count: offers.length },
+            { key: "deals", label: "Deals", count: txns.length },
+            { key: "inspections", label: "Viewings", count: inspections.length },
+            { key: "saved", label: "Saved", count: saved.length },
+            { key: "alerts", label: "Alerts", count: alerts.length },
+            ...(myReviews.length > 0
+              ? [{ key: "reviews" as const, label: "Reviews", count: myReviews.length }]
+              : []),
+          ] as const
+        ).map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setMobileTab(tab.key)}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-medium transition-colors ${
+              mobileTab === tab.key
+                ? "border-ink bg-ink text-white"
+                : "border-line bg-white text-ink-muted"
+            }`}
+          >
+            <span>{tab.label}</span>
+            <span
+              className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+                mobileTab === tab.key ? "bg-white/20 text-white" : "bg-stone text-ink"
+              }`}
+            >
+              {tab.count}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className={mobileTab === "offers" ? "block" : "hidden md:block"}>
+        <GlassBentoCard title={`My Offers & Reservations (${offers.length})`} icon={<HandCoins size={15} />}>
         <div className="space-y-3">
           {offers.length === 0 ? (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
@@ -222,20 +277,32 @@ export function CustomerPortalPage() {
                           {formatNaira(offer.offered_amount_ngn)}
                         </span>
                       </div>
-                      <Link
-                        to={`/properties/${offer.property?.slug ?? ""}`}
-                        className="mt-1 block text-sm font-medium text-ink hover:underline"
-                      >
-                        {offer.property?.title}
-                      </Link>
+                      {offer.property?.slug ? (
+                        <Link
+                          to={`/properties/${offer.property.slug}`}
+                          className="mt-1 block text-sm font-medium text-ink hover:underline"
+                        >
+                          {offer.property.title}
+                        </Link>
+                      ) : (
+                        <p className="mt-1 text-sm font-medium text-ink">
+                          {offer.property?.title ?? offer.property_id}
+                        </p>
+                      )}
                     </div>
                   </div>
                   {offer.status === "submitted" && (
                     <button
                       type="button"
                       onClick={async () => {
-                        await offersApi.updateStatus(offer.id, { status: "cancelled" });
-                        load();
+                        setErrorMsg("");
+                        try {
+                          await offersApi.updateStatus(offer.id, { status: "cancelled" });
+                          setToast("Offer cancelled.");
+                          load();
+                        } catch (err) {
+                          setErrorMsg(err instanceof Error ? err.message : "Could not cancel offer");
+                        }
                       }}
                       className="rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-red-50"
                     >
@@ -248,8 +315,10 @@ export function CustomerPortalPage() {
           )}
         </div>
       </GlassBentoCard>
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <div className={mobileTab === "deals" ? "block" : "hidden md:block"}>
         <GlassBentoCard title={`My Closed Deals (${txns.length})`} icon={<ReceiptText size={15} />}>
           <div className="space-y-3">
             {txns.length === 0 ? (
@@ -261,21 +330,31 @@ export function CustomerPortalPage() {
               </div>
             ) : (
               txns.map((t) => (
-                <div key={t.id} className="rounded-2xl border border-line bg-white/85 p-4">
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setSelectedTxn(t)}
+                  className="block w-full rounded-2xl border border-line bg-white/85 p-4 text-left transition-colors hover:border-line-strong hover:bg-white"
+                >
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-mono font-semibold text-ink">{t.reference_code}</span>
                     <span className="tabular-nums text-ink-faint">{formatDate(t.closed_at)}</span>
                   </div>
                   <p className="mt-1 font-medium text-ink">{t.property?.title}</p>
-                  <p className="mt-1 font-mono text-sm font-semibold tabular-nums text-emerald-700">
-                    Total Paid: {formatNaira(t.total_paid_ngn)}
-                  </p>
-                </div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <p className="font-mono text-sm font-semibold tabular-nums text-emerald-700">
+                      Total Paid: {formatNaira(t.total_paid_ngn)}
+                    </p>
+                    <span className="text-[11px] font-medium text-ink underline">View Receipt</span>
+                  </div>
+                </button>
               ))
             )}
           </div>
         </GlassBentoCard>
+        </div>
 
+        <div className={mobileTab === "inspections" ? "block" : "hidden md:block"}>
         <GlassBentoCard title={`My Inspections (${inspections.length})`} icon={<Calendar size={15} />}>
           <div className="space-y-3">
             {inspections.length === 0 ? (
@@ -321,30 +400,66 @@ export function CustomerPortalPage() {
                     </div>
                   )}
 
-                  {i.status === "confirmed" && new Date(i.scheduled_at).getTime() < Date.now() && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await inspectionsApi.cancelOrNoShow(i.id, {
-                          reason: "Agent did not arrive for the scheduled viewing.",
-                          is_no_show: true,
-                        });
-                        setToast("No-show logged. We've unlocked priority rebook slots for you.");
-                        load();
-                      }}
-                      className="text-[11px] font-medium text-danger underline"
-                    >
-                      Report Agent No-Show
-                    </button>
+                  {(i.status === "requested" || i.status === "confirmed") && (
+                    <div className="flex flex-wrap items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setErrorMsg("");
+                          try {
+                            await inspectionsApi.update(i.id, { status: "cancelled" });
+                            setToast("Viewing cancelled.");
+                            load();
+                          } catch (err) {
+                            setErrorMsg(
+                              err instanceof Error ? err.message : "Could not cancel viewing",
+                            );
+                          }
+                        }}
+                        className="text-[11px] font-medium text-ink-muted underline hover:text-danger"
+                      >
+                        Cancel Viewing
+                      </button>
+                      {i.status === "confirmed" &&
+                        new Date(i.scheduled_at).getTime() < Date.now() && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setErrorMsg("");
+                              try {
+                                await inspectionsApi.cancelOrNoShow(i.id, {
+                                  reason: "Agent did not arrive for the scheduled viewing.",
+                                  is_no_show: true,
+                                });
+                                setToast(
+                                  "No-show logged. We've unlocked priority rebook slots for you.",
+                                );
+                                load();
+                              } catch (err) {
+                                setErrorMsg(
+                                  err instanceof Error
+                                    ? err.message
+                                    : "Could not report agent no-show",
+                                );
+                              }
+                            }}
+                            className="text-[11px] font-medium text-danger underline"
+                          >
+                            Report Agent No-Show
+                          </button>
+                        )}
+                    </div>
                   )}
                 </div>
               ))
             )}
           </div>
         </GlassBentoCard>
+        </div>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
+        <div className={mobileTab === "saved" ? "block" : "hidden md:block"}>
         <GlassBentoCard title={`Saved Listings (${saved.length})`} icon={<Heart size={15} />}>
           <div className="space-y-3">
             {saved.length === 0 ? (
@@ -407,7 +522,9 @@ export function CustomerPortalPage() {
             )}
           </div>
         </GlassBentoCard>
+        </div>
 
+        <div className={mobileTab === "alerts" ? "block" : "hidden md:block"}>
         <GlassBentoCard title={`Watched Search Alerts (${alerts.length})`} icon={<Bell size={15} />}>
           <div className="space-y-3">
             {alerts.length === 0 ? (
@@ -450,15 +567,50 @@ export function CustomerPortalPage() {
             )}
           </div>
         </GlassBentoCard>
+        </div>
       </div>
+
+      {myReviews.length > 0 && (
+        <div className={mobileTab === "reviews" ? "block" : "hidden md:block"}>
+        <GlassBentoCard title={`My Submitted Reviews (${myReviews.length})`} icon={<Star size={15} />}>
+          <div className="space-y-3">
+            {myReviews.map((rev) => (
+              <div key={rev.id} className="rounded-2xl border border-line bg-white/85 p-4 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-ink">
+                    {rev.property?.title ?? rev.property_id}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                      <Star size={12} className="fill-amber-400 text-amber-400" /> {rev.rating}.0
+                    </span>
+                    <StatusPill status={rev.moderation_status} />
+                  </div>
+                </div>
+                <p className="text-xs text-ink-muted">{rev.comment}</p>
+                {rev.auto_flag_reason && rev.moderation_status === "held" && (
+                  <p className="rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
+                    Moderation flag: {rev.auto_flag_reason}
+                  </p>
+                )}
+                {rev.moderation_notes && (
+                  <p className="text-[11px] text-ink-faint">Moderator note: {rev.moderation_notes}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        </GlassBentoCard>
+        </div>
+      )}
 
       <PriorityRebookModal
         inspection={rebookInsp}
         onClose={() => {
           setRebookInsp(null);
           if (searchParams.has("priority_rebook")) {
-            searchParams.delete("priority_rebook");
-            setSearchParams(searchParams, { replace: true });
+            const next = new URLSearchParams(searchParams);
+            next.delete("priority_rebook");
+            setSearchParams(next, { replace: true });
           }
         }}
         onSuccess={() => {
@@ -467,10 +619,23 @@ export function CustomerPortalPage() {
         }}
       />
 
+      <TransactionDetailDrawer
+        transaction={selectedTxn}
+        onClose={() => setSelectedTxn(null)}
+      />
+
       {activePrompt && (
         <ReviewModal
+          key={`portal-review-${activePrompt.id}`}
           open={Boolean(activePrompt)}
-          onClose={() => setActivePrompt(null)}
+          onClose={() => {
+            setActivePrompt(null);
+            if (searchParams.has("review_inspection")) {
+              const next = new URLSearchParams(searchParams);
+              next.delete("review_inspection");
+              setSearchParams(next, { replace: true });
+            }
+          }}
           propertyId={activePrompt.property_id}
           propertyTitle={activePrompt.property?.title ?? "Property"}
           promptId={activePrompt.id}

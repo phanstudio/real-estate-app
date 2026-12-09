@@ -27,11 +27,11 @@ import {
 import type { Property, RecommendationsResponse } from "../../types";
 
 const INTENT_TABS: { key: string; label: string }[] = [
-  // { key: "all", label: "All" },
-  // { key: "buy", label: "Buy" },
-  // { key: "rent", label: "Rent" },
-  // { key: "shortlet", label: "Shortlet" },
-  // { key: "land", label: "Land" },
+  { key: "all", label: "All" },
+  { key: "rent", label: "Rent" },
+  { key: "buy", label: "Buy" },
+  { key: "shortlet", label: "Shortlet" },
+  { key: "land", label: "Land" },
 ];
 
 export function HomePage() {
@@ -83,7 +83,7 @@ export function HomePage() {
       propertiesApi
         .saveProperty(pid)
         .then(() => void loadHome())
-        .catch(() => {});
+        .catch(() => { });
     }
   }, [user, loadHome]);
 

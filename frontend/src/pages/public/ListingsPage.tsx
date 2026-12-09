@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { Building2, RefreshCw, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Building2, ChevronDown, ChevronUp, LayoutGrid, Map as MapIcon, RefreshCw, SlidersHorizontal, WifiOff } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { EmptyState } from "../../components/ui";
 import {
@@ -12,7 +12,7 @@ import {
 import { propertiesApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { cachePropertiesSnapshot, readListingsCache } from "../../lib/listings-cache";
-import { consumePendingAction, setPendingAction } from "../../lib/pending-action";
+import { consumePendingAction, peekPendingAction, setPendingAction } from "../../lib/pending-action";
 import { recordSearchClue } from "../../lib/search-clues";
 import type { Property, PropertyFilters, PropertySearchResponse } from "../../types";
 
@@ -26,7 +26,24 @@ export function ListingsPage() {
   const [loading, setLoading] = useState(true);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
+  const [isDesktop, setIsDesktop] = useState(() =>
+    typeof window !== "undefined" ? window.matchMedia("(min-width: 1024px)").matches : true,
+  );
+  const [sheetSnap, setSheetSnap] = useState<"peek" | "half" | "expanded">("half");
+  const sheetRef = useRef<HTMLDivElement | null>(null);
+  const sheetDragState = useRef<{ startY: number; startTranslate: number; moved: boolean } | null>(null);
   const [viewNotice, setViewNotice] = useState("");
+
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    setIsDesktop(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+
+  const getSnapTranslatePercent = (snap: "peek" | "half" | "expanded") =>
+    snap === "expanded" ? 0 : snap === "half" ? 46 : 89;
   const [offlineBanner, setOfflineBanner] = useState(false);
 
   const filters: PropertyFilters = {
@@ -90,22 +107,29 @@ export function ListingsPage() {
   // Resume pending save / alert action after sign-in
   useEffect(() => {
     if (!user) return;
-    const action = consumePendingAction();
-    if (!action) return;
-    if (action.type === "create_alert") {
+    const peeked = peekPendingAction();
+    if (!peeked) return;
+    if (peeked.type === "create_alert") {
+      const action = consumePendingAction("create_alert");
+      if (!action) return;
       propertiesApi
         .createAlert({ filters: (action.payload?.filters as Record<string, unknown>) ?? {} })
         .then(() => setViewNotice("Signed in - your search alert is confirmed!"))
-        .catch(() => { });
-    } else if (action.type === "save_property" && typeof action.payload?.propertyId === "string") {
-      const pid = action.payload.propertyId;
-      propertiesApi
-        .saveProperty(pid)
-        .then(() => {
-          setItems((prev) => prev.map((p) => (p.id === pid ? { ...p, is_saved: true } : p)));
-          setViewNotice("Signed in - listing saved to your Customer Portal!");
-        })
-        .catch(() => { });
+        .catch((err) =>
+          setViewNotice(err instanceof Error ? err.message : "Could not save search alert"),
+        );
+    } else if (peeked.type === "save_property" && peeked.returnTo.startsWith("/properties?")) {
+      const action = consumePendingAction("save_property");
+      if (typeof action?.payload?.propertyId === "string") {
+        const pid = action.payload.propertyId;
+        propertiesApi
+          .saveProperty(pid)
+          .then(() => {
+            setItems((prev) => prev.map((p) => (p.id === pid ? { ...p, is_saved: true } : p)));
+            setViewNotice("Signed in - listing saved to your Customer Portal!");
+          })
+          .catch(() => { });
+      }
     }
   }, [user]);
 
@@ -149,9 +173,14 @@ export function ListingsPage() {
       navigate("/login", { state: { from: returnTo } });
       return;
     }
-    await propertiesApi.createAlert({
-      filters: filters as Record<string, unknown>,
-    });
+    try {
+      await propertiesApi.createAlert({
+        filters: filters as Record<string, unknown>,
+      });
+      setViewNotice("Search alert saved! You'll be notified when matching properties publish.");
+    } catch (err) {
+      setViewNotice(err instanceof Error ? err.message : "Could not save search alert");
+    }
   }
 
   function handleApplyRelaxedFilter(field: string) {
@@ -249,39 +278,186 @@ export function ListingsPage() {
           />
         )
       ) : viewMode === "map" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
-            {items.map((prop) => (
-              <PropertyCard
-                key={prop.id}
-                property={prop}
-                onToggleSave={handleToggleSave}
+        !isDesktop ? (
+          /* Mobile Full-Viewport Airbnb Map + 60fps GPU-accelerated Draggable Bottom Sheet */
+          <div className="fixed inset-x-0 top-16 bottom-14 z-30 flex flex-col overflow-hidden bg-canvas">
+            {/* Compact Mobile Map Header Bar */}
+            <div className="flex items-center justify-between gap-2 border-b border-line bg-white/95 px-4 py-2.5 backdrop-blur-md">
+              <div className="min-w-0">
+                <p className="truncate text-xs font-semibold text-ink">
+                  {filters.place_label || filters.area || filters.state || "All Nigeria"}
+                </p>
+                <p className="text-[11px] text-ink-muted">
+                  {items.length} {items.length === 1 ? "property" : "properties"}
+                  {filters.listing_type ? ` · ${filters.listing_type}` : ""}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen(true)}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-white px-3 text-xs font-medium text-ink"
+                >
+                  <SlidersHorizontal size={13} /> Filters
+                </button>
+              </div>
+            </div>
+
+            {/* Full-bleed Map Area + GPU-composited Bottom Sheet */}
+            <div className="relative flex-1 min-h-0 overflow-hidden">
+              <PropertyMapView
+                properties={items}
+                rounded={false}
+                heightClassName="h-full"
+                onFallbackToList={(reason) => {
+                  setViewNotice(reason);
+                  setViewMode("list");
+                }}
+                onSearchBounds={(bounds) => {
+                  updateFilters({
+                    ...filters,
+                    state: undefined,
+                    city: undefined,
+                    area: undefined,
+                    lat: undefined,
+                    lng: undefined,
+                    radius_km: undefined,
+                    place_label: undefined,
+                    ...bounds,
+                  });
+                }}
               />
-            ))}
+
+              <div
+                ref={sheetRef}
+                style={{
+                  transform: `translate3d(0, ${getSnapTranslatePercent(sheetSnap)}%, 0)`,
+                }}
+                className="absolute inset-x-0 bottom-0 z-[410] flex h-[88%] flex-col rounded-t-3xl border-t border-line bg-white shadow-2xl transition-transform duration-200 ease-out will-change-transform"
+              >
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onPointerDown={(e) => {
+                    const el = sheetRef.current;
+                    if (!el) return;
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    el.style.transition = "none";
+                    const rect = el.getBoundingClientRect();
+                    sheetDragState.current = {
+                      startY: e.clientY,
+                      startTranslate: (getSnapTranslatePercent(sheetSnap) / 100) * rect.height,
+                      moved: false,
+                    };
+                  }}
+                  onPointerMove={(e) => {
+                    const drag = sheetDragState.current;
+                    const el = sheetRef.current;
+                    if (!drag || !el) return;
+                    const deltaY = e.clientY - drag.startY;
+                    if (Math.abs(deltaY) > 6) drag.moved = true;
+                    const maxPx = el.offsetHeight * 0.89;
+                    const nextPx = Math.max(0, Math.min(maxPx, drag.startTranslate + deltaY));
+                    el.style.transform = `translate3d(0, ${nextPx}px, 0)`;
+                  }}
+                  onPointerUp={(e) => {
+                    const drag = sheetDragState.current;
+                    const el = sheetRef.current;
+                    sheetDragState.current = null;
+                    if (!drag || !el) return;
+                    el.style.transition = "";
+                    if (!drag.moved) {
+                      setSheetSnap((prev) =>
+                        prev === "peek" ? "half" : prev === "half" ? "expanded" : "peek",
+                      );
+                      return;
+                    }
+                    const deltaY = e.clientY - drag.startY;
+                    const finalPx = drag.startTranslate + deltaY;
+                    const ratio = finalPx / Math.max(1, el.offsetHeight);
+                    const nextSnap: "peek" | "half" | "expanded" =
+                      ratio < 0.25 ? "expanded" : ratio < 0.68 ? "half" : "peek";
+                    el.style.transform = `translate3d(0, ${getSnapTranslatePercent(nextSnap)}%, 0)`;
+                    setSheetSnap(nextSnap);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      setSheetSnap((prev) =>
+                        prev === "peek" ? "half" : prev === "half" ? "expanded" : "peek",
+                      );
+                    }
+                  }}
+                  className="flex shrink-0 cursor-grab touch-none select-none flex-col items-center gap-1.5 px-4 pt-2.5 pb-3 active:cursor-grabbing"
+                >
+                  <span className="h-1.5 w-11 rounded-full bg-stone-300" />
+                  <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
+                    <span>
+                      {items.length} {items.length === 1 ? "property" : "properties"} in view
+                    </span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
+                      {sheetSnap === "expanded" ? (
+                        <>
+                          Show map <ChevronDown size={13} />
+                        </>
+                      ) : (
+                        <>
+                          {sheetSnap === "peek" ? "Show list" : "Expand list"} <ChevronUp size={13} />
+                        </>
+                      )}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-24">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {items.map((prop) => (
+                      <PropertyCard
+                        key={prop.id}
+                        property={prop}
+                        onToggleSave={handleToggleSave}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="self-start lg:sticky lg:top-24 lg:col-span-5">
-            <PropertyMapView
-              properties={items}
-              onFallbackToList={(reason) => {
-                setViewNotice(reason);
-                setViewMode("list");
-              }}
-              onSearchBounds={(bounds) => {
-                updateFilters({
-                  ...filters,
-                  state: undefined,
-                  city: undefined,
-                  area: undefined,
-                  lat: undefined,
-                  lng: undefined,
-                  radius_km: undefined,
-                  place_label: undefined,
-                  ...bounds,
-                });
-              }}
-            />
+        ) : (
+          /* Desktop Split Map */
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
+              {items.map((prop) => (
+                <PropertyCard
+                  key={prop.id}
+                  property={prop}
+                  onToggleSave={handleToggleSave}
+                />
+              ))}
+            </div>
+            <div className="self-start lg:sticky lg:top-24 lg:col-span-5">
+              <PropertyMapView
+                properties={items}
+                onFallbackToList={(reason) => {
+                  setViewNotice(reason);
+                  setViewMode("list");
+                }}
+                onSearchBounds={(bounds) => {
+                  updateFilters({
+                    ...filters,
+                    state: undefined,
+                    city: undefined,
+                    area: undefined,
+                    lat: undefined,
+                    lng: undefined,
+                    radius_km: undefined,
+                    place_label: undefined,
+                    ...bounds,
+                  });
+                }}
+              />
+            </div>
           </div>
-        </div>
+        )
       ) : (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {items.map((prop) => (
@@ -292,6 +468,28 @@ export function ListingsPage() {
             />
           ))}
         </div>
+      )}
+
+      {/* Floating Airbnb-style Map / List Toggle Pill on Mobile */}
+      {!loading && items.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setViewMode((prev) => (prev === "list" ? "map" : "list"));
+            setSheetSnap("half");
+          }}
+          className="fixed bottom-18 left-1/2 z-[420] inline-flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-xs font-semibold text-white shadow-2xl transition-transform active:scale-95 lg:hidden"
+        >
+          {viewMode === "list" ? (
+            <>
+              <MapIcon size={14} /> Map
+            </>
+          ) : (
+            <>
+              <LayoutGrid size={14} /> List
+            </>
+          )}
+        </button>
       )}
 
       <FiltersModal

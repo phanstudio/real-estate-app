@@ -6,6 +6,7 @@ export * from "./GlassBentoCard";
 export * from "./RoomStepper";
 export * from "./NairaPrice";
 export * from "./FeeBreakdownCard";
+export * from "./PriceBreakdownTag";
 export * from "./TitleBadge";
 export * from "./StatusPill";
 export * from "./MediaUploader";

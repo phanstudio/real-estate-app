@@ -3,7 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { AlertTriangle, MapPin, RotateCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { formatNaira } from "../../lib/format";
+import { cn, formatNaira } from "../../lib/format";
 import {
   MAPBOX_STANDARD_STYLE,
   getMapboxLightPreset,
@@ -26,6 +26,8 @@ interface PropertyMapViewProps {
   properties: Property[];
   onFallbackToList: (reason: string) => void;
   onSearchBounds?: (bounds: MapBoundsBox) => void;
+  heightClassName?: string;
+  rounded?: boolean;
 }
 
 declare global {
@@ -109,6 +111,8 @@ export function PropertyMapView({
   properties,
   onFallbackToList,
   onSearchBounds,
+  heightClassName = "h-[520px]",
+  rounded = true,
 }: PropertyMapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -118,22 +122,34 @@ export function PropertyMapView({
   const [providerNotice, setProviderNotice] = useState<string>("");
   const [pendingBounds, setPendingBounds] = useState<MapBoundsBox | null>(null);
 
+  const onFallbackRef = useRef(onFallbackToList);
+  onFallbackRef.current = onFallbackToList;
+  const onSearchBoundsRef = useRef(onSearchBounds);
+  onSearchBoundsRef.current = onSearchBounds;
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+
   const mappable = properties.filter(
     (p) => typeof p.latitude === "number" && typeof p.longitude === "number",
   );
+  const mappableKey = mappable.map((p) => `${p.id}:${p.latitude}:${p.longitude}`).join("|");
+  const mappableRef = useRef(mappable);
+  mappableRef.current = mappable;
 
   useEffect(() => {
+    const currentMappable = mappableRef.current;
     if (!containerRef.current) return;
-    if (mappable.length === 0) return;
+    if (currentMappable.length === 0) return;
 
     let cancelled = false;
     let leafletMap: L.Map | null = null;
     let mapboxMap: MapboxMapInstance | null = null;
     const container = containerRef.current;
     container.innerHTML = "";
+    setPendingBounds(null);
 
-    const centerLat = mappable[0].latitude ?? 6.4549;
-    const centerLng = mappable[0].longitude ?? 3.4346;
+    const centerLat = currentMappable[0].latitude ?? 6.4549;
+    const centerLng = currentMappable[0].longitude ?? 3.4346;
 
     const initLeafletOsm = () => {
       if (cancelled || !containerRef.current) return;
@@ -152,14 +168,14 @@ export function PropertyMapView({
       tiles.on("tileerror", () => {
         tileErrors += 1;
         if (tileErrors >= 4 && !cancelled) {
-          onFallbackToList("Map failed to load - switched to list view.");
+          onFallbackRef.current("Map failed to load - switched to list view.");
         }
       });
 
       tiles.addTo(leafletMap);
 
       const bounds: L.LatLngExpression[] = [];
-      for (const prop of mappable) {
+      for (const prop of currentMappable) {
         const lat = prop.latitude as number;
         const lng = prop.longitude as number;
         bounds.push([lat, lng]);
@@ -172,14 +188,14 @@ export function PropertyMapView({
         });
 
         const marker = L.marker([lat, lng], { icon: pricePill }).addTo(leafletMap);
-        marker.bindPopup(createPopupDom(prop, () => navigate(`/properties/${prop.slug}`)));
+        marker.bindPopup(createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)));
       }
 
       if (bounds.length > 1) {
         leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [36, 36] });
       }
 
-      if (onSearchBounds) {
+      if (onSearchBoundsRef.current) {
         let userMoved = false;
         leafletMap.on("dragstart zoomstart", () => {
           userMoved = true;
@@ -212,8 +228,9 @@ export function PropertyMapView({
           const gMap = new window.google.maps.Map(containerRef.current, {
             center: { lat: centerLat, lng: centerLng },
             zoom: 11,
+            gestureHandling: "greedy",
           });
-          for (const prop of mappable) {
+          for (const prop of currentMappable) {
             const marker = new window.google.maps.Marker({
               position: { lat: prop.latitude, lng: prop.longitude },
               map: gMap,
@@ -288,13 +305,13 @@ export function PropertyMapView({
           });
 
           const bounds = new mapboxgl.LngLatBounds();
-          for (const prop of mappable) {
+          for (const prop of currentMappable) {
             const lat = prop.latitude as number;
             const lng = prop.longitude as number;
             bounds.extend([lng, lat]);
 
             const popup = new mapboxgl.Popup({ offset: 18 }).setDOMContent(
-              createPopupDom(prop, () => navigate(`/properties/${prop.slug}`)),
+              createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)),
             );
             new mapboxgl.Marker({ element: createPricePillElement(prop.price_ngn) })
               .setLngLat([lng, lat])
@@ -302,11 +319,11 @@ export function PropertyMapView({
               .addTo(mbMap);
           }
 
-          if (mappable.length > 1) {
+          if (currentMappable.length > 1) {
             mbMap.fitBounds(bounds, { padding: 48, maxZoom: 15 });
           }
 
-          if (onSearchBounds) {
+          if (onSearchBoundsRef.current) {
             let userMoved = false;
             const markMoved = () => {
               userMoved = true;
@@ -349,7 +366,7 @@ export function PropertyMapView({
         leafletMap = null;
       }
     };
-  }, [activeProvider, mappable.length, navigate, onFallbackToList, onSearchBounds, properties]);
+  }, [activeProvider, mappableKey]);
 
   if (mappable.length === 0) {
     return (
@@ -368,15 +385,20 @@ export function PropertyMapView({
   }
 
   return (
-    <div className="space-y-3">
+    <div className={cn("flex flex-col", rounded ? "space-y-3" : "h-full")}>
       {providerNotice && (
         <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
           <AlertTriangle size={14} /> {providerNotice}
         </div>
       )}
-      <div className="relative overflow-hidden rounded-3xl border border-line bg-stone">
-        <div ref={containerRef} className="h-[520px] w-full" />
-        {pendingBounds && onSearchBounds && (
+      <div
+        className={cn(
+          "relative overflow-hidden bg-stone",
+          rounded ? "rounded-3xl border border-line" : "h-full flex-1",
+        )}
+      >
+        <div ref={containerRef} className={cn("w-full", heightClassName)} />
+        {pendingBounds && onSearchBounds ? (
           <button
             type="button"
             onClick={() => {
@@ -384,14 +406,18 @@ export function PropertyMapView({
               setPendingBounds(null);
               onSearchBounds(target);
             }}
-            className="absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-105 hover:bg-brand-hover"
+            className="absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-brand px-4 py-2 text-xs font-semibold text-white shadow-lg transition-transform hover:scale-105 hover:bg-brand-hover"
           >
             <RotateCw size={12} /> Search this map area
           </button>
+        ) : (
+          <div className="pointer-events-none absolute top-3 right-3 z-[400] rounded-full border border-line bg-white/95 px-3 py-1 text-[11px] font-medium text-ink shadow-xs backdrop-blur-sm">
+            <span className="hidden sm:inline">
+              Map: {activeProvider === "mapbox" ? "MAPBOX DUSK" : activeProvider.toUpperCase()} ·{" "}
+            </span>
+            {mappable.length} pins
+          </div>
         )}
-        <div className="pointer-events-none absolute top-3 right-3 z-[400] rounded-full border border-line bg-white/90 px-3 py-1 text-[11px] font-medium text-ink shadow-xs backdrop-blur-sm">
-          Map: {activeProvider === "mapbox" ? "MAPBOX DUSK" : activeProvider.toUpperCase()} · {mappable.length} pins
-        </div>
       </div>
     </div>
   );

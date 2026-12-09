@@ -72,11 +72,33 @@ export const propertiesApi = {
       decision: "approve" | "request_changes" | "reject";
       notes: string;
       title_verified?: boolean;
+      title_verification_status?: "unverified" | "pending" | "verified" | "rejected";
+      title_verification_notes?: string;
     },
   ) =>
     apiRequest<PropertyDetail>(`/api/properties/${id}/review`, {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+  suspend: (id: string, reason: string) =>
+    apiRequest<PropertyDetail>(`/api/properties/${id}/suspend`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+  restore: (id: string, target_status: "published" | "pending_review" = "published", notes = "") =>
+    apiRequest<PropertyDetail>(`/api/properties/${id}/restore`, {
+      method: "POST",
+      body: JSON.stringify({ target_status, notes }),
+    }),
+  promote: (id: string, tier: "featured_sale" | "premium_sale") =>
+    apiRequest<{
+      reference: string;
+      authorization_url: string;
+      amount_ngn: number;
+      tier: string;
+    }>(`/api/properties/${id}/promote`, {
+      method: "POST",
+      body: JSON.stringify({ tier }),
     }),
   deleteDraft: (id: string) =>
     apiRequest<void>(`/api/properties/${id}`, { method: "DELETE" }),
