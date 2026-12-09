@@ -7,6 +7,7 @@ import {
   GlassBentoCard,
   Modal,
   NairaPrice,
+  PaginationBar,
   StatusPill,
   TitleBadge,
   type ComboboxOption,
@@ -27,22 +28,40 @@ const STATUS_OPTIONS: ComboboxOption[] = [
   { value: "rented", label: "Rented" },
 ];
 
+const STUDIO_PAGE_SIZE = 15;
+
 export function StudioPropertiesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const statusFilter = searchParams.get("status") ?? "";
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
   const [items, setItems] = useState<Property[]>([]);
   const [promoteTarget, setPromoteTarget] = useState<Property | null>(null);
   const [promoteBusy, setPromoteBusy] = useState(false);
   const [promoteError, setPromoteError] = useState("");
 
   function load() {
-    propertiesApi.listMine(statusFilter || undefined).then(setItems).catch(() => {});
+    propertiesApi
+      .listMine({
+        status: statusFilter || undefined,
+        limit: STUDIO_PAGE_SIZE + 1,
+        offset: (page - 1) * STUDIO_PAGE_SIZE,
+      })
+      .then((rows) => {
+        setHasNext(rows.length > STUDIO_PAGE_SIZE);
+        setItems(rows.slice(0, STUDIO_PAGE_SIZE));
+      })
+      .catch(() => {});
   }
+
+  useEffect(() => {
+    setPage(1);
+  }, [statusFilter]);
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [statusFilter]);
+  }, [statusFilter, page]);
 
   async function handlePromote(tier: "featured_sale" | "premium_sale") {
     if (!promoteTarget) return;
@@ -191,6 +210,13 @@ export function StudioPropertiesPage() {
           })}
         </div>
       )}
+
+      <PaginationBar
+        page={page}
+        hasNext={hasNext}
+        currentCount={items.length}
+        onPageChange={setPage}
+      />
 
       <Modal
         open={Boolean(promoteTarget)}

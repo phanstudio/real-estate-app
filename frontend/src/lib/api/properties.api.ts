@@ -44,9 +44,14 @@ export const propertiesApi = {
     }),
   deleteAlert: (alertId: string) =>
     apiRequest<void>(`/api/alerts/${alertId}`, { method: "DELETE" }),
-  listMine: (status?: string) =>
-    apiRequest<Property[]>(`/api/properties/mine${buildQuery({ status })}`),
-  listAdminAll: (params: { status?: string; listing_type?: string; q?: string } = {}) =>
+  listMine: (params?: string | { status?: string; limit?: number; offset?: number }) => {
+    const query =
+      typeof params === "string" ? { status: params || undefined } : (params ?? {});
+    return apiRequest<Property[]>(`/api/properties/mine${buildQuery(query)}`);
+  },
+  listAdminAll: (
+    params: { status?: string; listing_type?: string; q?: string; limit?: number; offset?: number } = {},
+  ) =>
     apiRequest<Property[]>(`/api/properties/admin/all${buildQuery(params)}`),
   listReviewQueue: (status = "pending_review") =>
     apiRequest<PropertyDetail[]>(`/api/properties/admin/review-queue${buildQuery({ status })}`),

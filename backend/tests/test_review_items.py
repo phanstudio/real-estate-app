@@ -181,3 +181,22 @@ class ReviewItemsTests(unittest.TestCase):
         )
         self.assertEqual(approved.status_code, 200, approved.text)
         self.assertEqual(approved.json()["status"], "verified")
+
+    def test_public_search_pagination_returns_pages_and_has_more(self) -> None:
+        page1 = self.client.get("/api/properties/search?page=1&page_size=5")
+        self.assertEqual(page1.status_code, 200, page1.text)
+        data1 = page1.json()
+        self.assertEqual(len(data1["items"]), 5)
+        self.assertEqual(data1["page"], 1)
+        self.assertEqual(data1["page_size"], 5)
+        self.assertGreater(data1["total"], 5)
+        self.assertTrue(data1["has_more"])
+
+        page2 = self.client.get("/api/properties/search?page=2&page_size=5")
+        self.assertEqual(page2.status_code, 200, page2.text)
+        data2 = page2.json()
+        self.assertEqual(len(data2["items"]), 5)
+        self.assertEqual(data2["page"], 2)
+        ids1 = {item["id"] for item in data1["items"]}
+        ids2 = {item["id"] for item in data2["items"]}
+        self.assertTrue(ids1.isdisjoint(ids2))

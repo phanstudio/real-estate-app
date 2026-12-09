@@ -21,6 +21,9 @@ export function StudioDealsPage() {
   const [disputeReason, setDisputeReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [sectionLimits, setSectionLimits] = useState({ offers: 5, inspections: 5, reviews: 5 });
+  const bumpLimit = (key: "offers" | "inspections" | "reviews") =>
+    setSectionLimits((prev) => ({ ...prev, [key]: prev[key] + 10 }));
 
   const load = useCallback(() => {
     offersApi.list().then(setOffers).catch(() => {});
@@ -54,7 +57,8 @@ export function StudioDealsPage() {
           {offers.length === 0 ? (
             <p className="text-xs text-ink-muted">No customer offers received yet.</p>
           ) : (
-            offers.map((offer) => (
+            <>
+              {offers.slice(0, sectionLimits.offers).map((offer) => (
               <div
                 key={offer.id}
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white/80 p-4 sm:flex-row sm:items-center"
@@ -119,7 +123,17 @@ export function StudioDealsPage() {
                   )}
                 </div>
               </div>
-            ))
+            ))}
+              {offers.length > sectionLimits.offers && (
+                <button
+                  type="button"
+                  onClick={() => bumpLimit("offers")}
+                  className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                >
+                  Show more offers ({sectionLimits.offers} of {offers.length})
+                </button>
+              )}
+            </>
           )}
         </div>
       </GlassBentoCard>
@@ -129,7 +143,8 @@ export function StudioDealsPage() {
           {inspections.length === 0 ? (
             <p className="text-xs text-ink-muted">No inspections scheduled.</p>
           ) : (
-            inspections.map((insp) => (
+            <>
+              {inspections.slice(0, sectionLimits.inspections).map((insp) => (
               <div
                 key={insp.id}
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white/80 p-4 sm:flex-row sm:items-center"
@@ -196,7 +211,17 @@ export function StudioDealsPage() {
                   )}
                 </div>
               </div>
-            ))
+            ))}
+              {inspections.length > sectionLimits.inspections && (
+                <button
+                  type="button"
+                  onClick={() => bumpLimit("inspections")}
+                  className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                >
+                  Show more inspections ({sectionLimits.inspections} of {inspections.length})
+                </button>
+              )}
+            </>
           )}
         </div>
       </GlassBentoCard>
@@ -206,7 +231,8 @@ export function StudioDealsPage() {
           {agentReviews.length === 0 ? (
             <p className="text-xs text-ink-muted">No published customer reviews yet.</p>
           ) : (
-            agentReviews.map((rev) => (
+            <>
+              {agentReviews.slice(0, sectionLimits.reviews).map((rev) => (
               <div
                 key={rev.id}
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white/80 p-4 sm:flex-row sm:items-center"
@@ -242,7 +268,17 @@ export function StudioDealsPage() {
                   </button>
                 )}
               </div>
-            ))
+            ))}
+              {agentReviews.length > sectionLimits.reviews && (
+                <button
+                  type="button"
+                  onClick={() => bumpLimit("reviews")}
+                  className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                >
+                  Show more reviews ({sectionLimits.reviews} of {agentReviews.length})
+                </button>
+              )}
+            </>
           )}
         </div>
       </GlassBentoCard>

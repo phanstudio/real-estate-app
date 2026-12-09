@@ -51,7 +51,7 @@ export function HomePage() {
         const hint = overrideLoc ?? getPrimaryLocationHint();
         const [recData, allRows] = await Promise.all([
           propertiesApi.getRecommendations({ ...hint, limit: 4 }),
-          propertiesApi.listPublic(),
+          propertiesApi.listPublic({ limit: 16 }),
         ]);
         setRecs(recData);
         setLatest(allRows);

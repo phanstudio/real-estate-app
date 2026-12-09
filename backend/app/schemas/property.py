@@ -223,6 +223,10 @@ class ClosestOptionsBundle(SQLModel):
 
 class PropertySearchResponse(SQLModel):
     items: List[PropertyRead] = []
+    total: int = 0
+    page: int = 1
+    page_size: int = 16
+    has_more: bool = False
     price_swapped: bool = False
     effective_min_price: Optional[int] = None
     effective_max_price: Optional[int] = None

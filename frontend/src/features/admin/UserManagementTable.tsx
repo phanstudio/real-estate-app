@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BadgeCheck, ShieldCheck } from "lucide-react";
-import { Combobox, GlassBentoCard, type ComboboxOption } from "../../components/ui";
+import { Combobox, GlassBentoCard, PaginationBar, type ComboboxOption } from "../../components/ui";
 import { usersApi } from "../../lib/api";
 import type { Role, UserPublic } from "../../types";
 
@@ -24,6 +24,13 @@ export function UserManagementTable({
 }: UserManagementTableProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
+  const pageUsers = users.slice((page - 1) * pageSize, page * pageSize);
+
+  useEffect(() => {
+    setPage(1);
+  }, [users.length]);
 
   async function handleRoleChange(user: UserPublic, role: Role) {
     if (role === "admin" && !window.confirm(`Grant full Admin governance privileges to ${user.name}?`)) {
@@ -97,7 +104,7 @@ export function UserManagementTable({
       )}
       {/* Mobile Card View */}
       <div className="divide-y divide-line md:hidden">
-        {users.map((u) => (
+        {pageUsers.map((u) => (
           <div key={u.id} className="space-y-3 p-4">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
@@ -172,7 +179,7 @@ export function UserManagementTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {users.map((u) => (
+            {pageUsers.map((u) => (
               <tr key={u.id} className="hover:bg-white/60">
                 <td className="px-5 py-3.5">
                   <p className="font-medium text-ink">{u.name}</p>
@@ -235,6 +242,15 @@ export function UserManagementTable({
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={page}
+        hasNext={page * pageSize < users.length}
+        totalItems={users.length}
+        pageSize={pageSize}
+        currentCount={pageUsers.length}
+        onPageChange={setPage}
+        className="rounded-none border-x-0 border-b-0"
+      />
     </GlassBentoCard>
   );
 }

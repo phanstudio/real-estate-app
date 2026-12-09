@@ -6,6 +6,7 @@ import {
   GlassBentoCard,
   Modal,
   NairaPrice,
+  PaginationBar,
   StatusPill,
   TitleBadge,
   type ComboboxOption,
@@ -27,10 +28,14 @@ const STATUS_OPTS: ComboboxOption[] = [
   { value: "rented", label: "Rented" },
 ];
 
+const ADMIN_PAGE_SIZE = 20;
+
 export function AdminPropertiesPage() {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
+  const [page, setPage] = useState(1);
+  const [hasNext, setHasNext] = useState(false);
   const [items, setItems] = useState<Property[]>([]);
   const [error, setError] = useState("");
   const [suspendTarget, setSuspendTarget] = useState<Property | null>(null);
@@ -38,22 +43,33 @@ export function AdminPropertiesPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setDebouncedQ(q), 250);
+    const t = window.setTimeout(() => {
+      setDebouncedQ(q);
+      setPage(1);
+    }, 250);
     return () => window.clearTimeout(t);
   }, [q]);
 
   function load() {
     setError("");
     propertiesApi
-      .listAdminAll({ status: status || undefined, q: debouncedQ || undefined })
-      .then(setItems)
+      .listAdminAll({
+        status: status || undefined,
+        q: debouncedQ || undefined,
+        limit: ADMIN_PAGE_SIZE + 1,
+        offset: (page - 1) * ADMIN_PAGE_SIZE,
+      })
+      .then((rows) => {
+        setHasNext(rows.length > ADMIN_PAGE_SIZE);
+        setItems(rows.slice(0, ADMIN_PAGE_SIZE));
+      })
       .catch((err) => setError(err instanceof Error ? err.message : "Could not load properties"));
   }
 
   useEffect(() => {
     load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, debouncedQ]);
+  }, [status, debouncedQ, page]);
 
   async function toggleFeatured(prop: Property) {
     setError("");
@@ -130,7 +146,15 @@ export function AdminPropertiesPage() {
             className="min-h-[42px] rounded-xl border border-line bg-white px-3.5 py-2 text-sm"
           />
           <div className="w-full sm:w-48">
-            <Combobox options={STATUS_OPTS} value={status} onChange={setStatus} placeholder="Filter status" />
+            <Combobox
+              options={STATUS_OPTS}
+              value={status}
+              onChange={(v) => {
+                setStatus(v);
+                setPage(1);
+              }}
+              placeholder="Filter status"
+            />
           </div>
         </div>
       </div>
@@ -359,6 +383,13 @@ export function AdminPropertiesPage() {
           </table>
         </div>
       </GlassBentoCard>
+
+      <PaginationBar
+        page={page}
+        hasNext={hasNext}
+        currentCount={items.length}
+        onPageChange={setPage}
+      />
 
       <Modal
         open={Boolean(suspendTarget)}

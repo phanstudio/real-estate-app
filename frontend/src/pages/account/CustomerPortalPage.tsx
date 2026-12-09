@@ -44,6 +44,16 @@ export function CustomerPortalPage() {
   const [prompts, setPrompts] = useState<ReviewPromptItem[]>([]);
   const [myReviews, setMyReviews] = useState<ReviewItem[]>([]);
   const [mobileTab, setMobileTab] = useState<"offers" | "deals" | "inspections" | "saved" | "alerts" | "reviews">("offers");
+  const [sectionLimits, setSectionLimits] = useState<Record<string, number>>({
+    offers: 5,
+    deals: 5,
+    inspections: 5,
+    saved: 6,
+    alerts: 5,
+    reviews: 5,
+  });
+  const bumpSectionLimit = (key: string, step = 10) =>
+    setSectionLimits((prev) => ({ ...prev, [key]: (prev[key] ?? 5) + step }));
   const [activePrompt, setActivePrompt] = useState<ReviewPromptItem | null>(null);
   const [rebookInsp, setRebookInsp] = useState<Inspection | null>(null);
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
@@ -253,7 +263,8 @@ export function CustomerPortalPage() {
               </Link>
             </div>
           ) : (
-            offers.map((offer) => {
+            <>
+              {offers.slice(0, sectionLimits.offers).map((offer) => {
               const thumb = getPhotoThumbUrl(
                 offer.property?.cover_thumbnail || offer.property?.cover_image,
               );
@@ -311,7 +322,17 @@ export function CustomerPortalPage() {
                   )}
                 </div>
               );
-            })
+            })}
+              {offers.length > sectionLimits.offers && (
+                <button
+                  type="button"
+                  onClick={() => bumpSectionLimit("offers")}
+                  className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                >
+                  Show more offers ({sectionLimits.offers} of {offers.length})
+                </button>
+              )}
+            </>
           )}
         </div>
       </GlassBentoCard>
@@ -329,7 +350,8 @@ export function CustomerPortalPage() {
                 </p>
               </div>
             ) : (
-              txns.map((t) => (
+              <>
+                {txns.slice(0, sectionLimits.deals).map((t) => (
                 <button
                   key={t.id}
                   type="button"
@@ -348,7 +370,17 @@ export function CustomerPortalPage() {
                     <span className="text-[11px] font-medium text-ink underline">View Receipt</span>
                   </div>
                 </button>
-              ))
+              ))}
+                {txns.length > sectionLimits.deals && (
+                  <button
+                    type="button"
+                    onClick={() => bumpSectionLimit("deals")}
+                    className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                  >
+                    Show more deals ({sectionLimits.deals} of {txns.length})
+                  </button>
+                )}
+              </>
             )}
           </div>
         </GlassBentoCard>
@@ -370,7 +402,8 @@ export function CustomerPortalPage() {
                 </Link>
               </div>
             ) : (
-              inspections.map((i) => (
+              <>
+                {inspections.slice(0, sectionLimits.inspections).map((i) => (
                 <div key={i.id} className="space-y-2 rounded-2xl border border-line bg-white/85 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <StatusPill status={i.status} />
@@ -451,7 +484,17 @@ export function CustomerPortalPage() {
                     </div>
                   )}
                 </div>
-              ))
+              ))}
+                {inspections.length > sectionLimits.inspections && (
+                  <button
+                    type="button"
+                    onClick={() => bumpSectionLimit("inspections")}
+                    className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                  >
+                    Show more inspections ({sectionLimits.inspections} of {inspections.length})
+                  </button>
+                )}
+              </>
             )}
           </div>
         </GlassBentoCard>
@@ -475,7 +518,8 @@ export function CustomerPortalPage() {
                 </Link>
               </div>
             ) : (
-              saved.map((item) => {
+              <>
+                {saved.slice(0, sectionLimits.saved).map((item) => {
                 const cover = getPropertyCoverThumb(item.property);
                 return (
                   <div
@@ -518,7 +562,17 @@ export function CustomerPortalPage() {
                     </button>
                   </div>
                 );
-              })
+              })}
+                {saved.length > sectionLimits.saved && (
+                  <button
+                    type="button"
+                    onClick={() => bumpSectionLimit("saved", 6)}
+                    className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                  >
+                    Show more saved ({sectionLimits.saved} of {saved.length})
+                  </button>
+                )}
+              </>
             )}
           </div>
         </GlassBentoCard>
@@ -540,7 +594,8 @@ export function CustomerPortalPage() {
                 </Link>
               </div>
             ) : (
-              alerts.map((alert) => (
+              <>
+                {alerts.slice(0, sectionLimits.alerts).map((alert) => (
                 <div
                   key={alert.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/85 p-3.5"
@@ -563,7 +618,17 @@ export function CustomerPortalPage() {
                     <Trash2 size={14} />
                   </button>
                 </div>
-              ))
+              ))}
+                {alerts.length > sectionLimits.alerts && (
+                  <button
+                    type="button"
+                    onClick={() => bumpSectionLimit("alerts")}
+                    className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+                  >
+                    Show more alerts ({sectionLimits.alerts} of {alerts.length})
+                  </button>
+                )}
+              </>
             )}
           </div>
         </GlassBentoCard>
@@ -574,7 +639,7 @@ export function CustomerPortalPage() {
         <div className={mobileTab === "reviews" ? "block" : "hidden md:block"}>
         <GlassBentoCard title={`My Submitted Reviews (${myReviews.length})`} icon={<Star size={15} />}>
           <div className="space-y-3">
-            {myReviews.map((rev) => (
+            {myReviews.slice(0, sectionLimits.reviews).map((rev) => (
               <div key={rev.id} className="rounded-2xl border border-line bg-white/85 p-4 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-ink">
@@ -598,6 +663,15 @@ export function CustomerPortalPage() {
                 )}
               </div>
             ))}
+            {myReviews.length > sectionLimits.reviews && (
+              <button
+                type="button"
+                onClick={() => bumpSectionLimit("reviews")}
+                className="w-full rounded-xl border border-line bg-white py-2 text-xs font-medium text-ink hover:bg-stone"
+              >
+                Show more reviews ({sectionLimits.reviews} of {myReviews.length})
+              </button>
+            )}
           </div>
         </GlassBentoCard>
         </div>

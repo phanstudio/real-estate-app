@@ -16,6 +16,8 @@ import { consumePendingAction, peekPendingAction, setPendingAction } from "../..
 import { recordSearchClue } from "../../lib/search-clues";
 import type { Property, PropertyFilters, PropertySearchResponse } from "../../types";
 
+const PAGE_SIZE = 16;
+
 export function ListingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -23,7 +25,12 @@ export function ListingsPage() {
 
   const [response, setResponse] = useState<PropertySearchResponse | null>(null);
   const [items, setItems] = useState<Property[]>([]);
+  const [page, setPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [isRefreshingMap, setIsRefreshingMap] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [isDesktop, setIsDesktop] = useState(() =>
@@ -32,6 +39,7 @@ export function ListingsPage() {
   const [sheetSnap, setSheetSnap] = useState<"peek" | "half" | "expanded">("half");
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const sheetDragState = useRef<{ startY: number; startTranslate: number; moved: boolean } | null>(null);
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
   const [viewNotice, setViewNotice] = useState("");
 
   useEffect(() => {
@@ -69,14 +77,32 @@ export function ListingsPage() {
     sw_lng: searchParams.get("sw_lng") ? Number(searchParams.get("sw_lng")) : undefined,
   };
 
+  const hasBoundsFilter =
+    filters.ne_lat !== undefined &&
+    filters.ne_lng !== undefined &&
+    filters.sw_lat !== undefined &&
+    filters.sw_lng !== undefined;
+
   const queryKey = searchParams.toString() || "all";
 
   const loadListings = useCallback(async () => {
-    setLoading(true);
+    const softMapRefresh = viewMode === "map" && hasBoundsFilter && items.length > 0;
+    if (softMapRefresh) {
+      setIsRefreshingMap(true);
+    } else {
+      setLoading(true);
+    }
     try {
-      const res = await propertiesApi.searchPublic(filters);
+      const res = await propertiesApi.searchPublic({
+        ...filters,
+        page: 1,
+        page_size: PAGE_SIZE,
+      });
       setResponse(res);
       setItems(res.items);
+      setPage(res.page ?? 1);
+      setTotalCount(res.total ?? res.items.length);
+      setHasMore(Boolean(res.has_more));
       setOfflineBanner(false);
       if (res.items.length > 0) {
         cachePropertiesSnapshot(queryKey, res.items);
@@ -92,17 +118,62 @@ export function ListingsPage() {
       const cached = readListingsCache<Property[]>(queryKey);
       if (cached?.data) {
         setItems(cached.data);
+        setTotalCount(cached.data.length);
+        setHasMore(false);
       }
       setOfflineBanner(true);
     } finally {
       setLoading(false);
+      setIsRefreshingMap(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryKey]);
 
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore || !hasMore) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const res = await propertiesApi.searchPublic({
+        ...filters,
+        page: nextPage,
+        page_size: PAGE_SIZE,
+      });
+      setItems((prev) => {
+        const seen = new Set(prev.map((p) => p.id));
+        const appended = res.items.filter((p) => !seen.has(p.id));
+        return [...prev, ...appended];
+      });
+      setPage(res.page ?? nextPage);
+      setTotalCount(res.total ?? totalCount);
+      setHasMore(Boolean(res.has_more));
+    } catch {
+      // Keep existing items on transient failure
+    } finally {
+      setLoadingMore(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasMore, loading, loadingMore, page, queryKey, totalCount]);
+
   useEffect(() => {
     void loadListings();
   }, [loadListings]);
+
+  // Infinite scroll sentinel observer (works in List view, Desktop Split Map, and Mobile Bottom Sheet)
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMore) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          void loadMore();
+        }
+      },
+      { rootMargin: "260px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loadMore, viewMode, isDesktop, sheetSnap, items.length]);
 
   // Resume pending save / alert action after sign-in
   useEffect(() => {
@@ -240,7 +311,9 @@ export function ListingsPage() {
         <p className="text-xs font-medium text-ink-muted">
           {loading
             ? "Searching available properties..."
-            : `${items.length} ${items.length === 1 ? "property" : "properties"} available`}
+            : totalCount > items.length
+              ? `Showing ${items.length} of ${totalCount} properties`
+              : `${totalCount || items.length} ${(totalCount || items.length) === 1 ? "property" : "properties"} available`}
           {filters.area ? ` in ${filters.area}` : filters.state ? ` in ${filters.state}` : ""}
         </p>
       </div>
@@ -288,7 +361,7 @@ export function ListingsPage() {
                   {filters.place_label || filters.area || filters.state || "All Nigeria"}
                 </p>
                 <p className="text-[11px] text-ink-muted">
-                  {items.length} {items.length === 1 ? "property" : "properties"}
+                  {totalCount || items.length} {(totalCount || items.length) === 1 ? "property" : "properties"}
                   {filters.listing_type ? ` · ${filters.listing_type}` : ""}
                 </p>
               </div>
@@ -309,6 +382,9 @@ export function ListingsPage() {
                 properties={items}
                 rounded={false}
                 heightClassName="h-full"
+                autoSearchOnMove
+                preserveViewport={hasBoundsFilter}
+                isFetching={isRefreshingMap || loadingMore}
                 onFallbackToList={(reason) => {
                   setViewNotice(reason);
                   setViewMode("list");
@@ -392,7 +468,7 @@ export function ListingsPage() {
                   <span className="h-1.5 w-11 rounded-full bg-stone-300" />
                   <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
                     <span>
-                      {items.length} {items.length === 1 ? "property" : "properties"} in view
+                      {totalCount || items.length} {(totalCount || items.length) === 1 ? "property" : "properties"} in view
                     </span>
                     <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted">
                       {sheetSnap === "expanded" ? (
@@ -418,6 +494,19 @@ export function ListingsPage() {
                       />
                     ))}
                   </div>
+                  {hasMore && (
+                    <div ref={loadMoreRef} className="mt-5 flex justify-center">
+                      <button
+                        type="button"
+                        disabled={loadingMore}
+                        onClick={() => void loadMore()}
+                        className="inline-flex items-center gap-2 rounded-full border border-line bg-stone/70 px-5 py-2.5 text-xs font-semibold text-ink hover:bg-stone disabled:opacity-60"
+                      >
+                        <RefreshCw size={12} className={loadingMore ? "animate-spin" : ""} />
+                        {loadingMore ? "Loading more..." : "Load more properties"}
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -425,18 +514,38 @@ export function ListingsPage() {
         ) : (
           /* Desktop Split Map */
           <div className="grid gap-6 lg:grid-cols-12">
-            <div className="grid gap-5 sm:grid-cols-2 lg:col-span-7">
-              {items.map((prop) => (
-                <PropertyCard
-                  key={prop.id}
-                  property={prop}
-                  onToggleSave={handleToggleSave}
-                />
-              ))}
+            <div className="space-y-6 lg:col-span-7">
+              <div className="grid gap-5 sm:grid-cols-2">
+                {items.map((prop) => (
+                  <PropertyCard
+                    key={prop.id}
+                    property={prop}
+                    onToggleSave={handleToggleSave}
+                  />
+                ))}
+              </div>
+              {hasMore && (
+                <div ref={loadMoreRef} className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    disabled={loadingMore}
+                    onClick={() => void loadMore()}
+                    className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-6 py-2.5 text-xs font-semibold text-ink shadow-xs hover:border-ink disabled:opacity-60"
+                  >
+                    <RefreshCw size={12} className={loadingMore ? "animate-spin" : ""} />
+                    {loadingMore
+                      ? "Loading more..."
+                      : `Load more (${items.length} of ${totalCount})`}
+                  </button>
+                </div>
+              )}
             </div>
             <div className="self-start lg:sticky lg:top-24 lg:col-span-5">
               <PropertyMapView
                 properties={items}
+                autoSearchOnMove
+                preserveViewport={hasBoundsFilter}
+                isFetching={isRefreshingMap || loadingMore}
                 onFallbackToList={(reason) => {
                   setViewNotice(reason);
                   setViewMode("list");
@@ -459,14 +568,31 @@ export function ListingsPage() {
           </div>
         )
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((prop) => (
-            <PropertyCard
-              key={prop.id}
-              property={prop}
-              onToggleSave={handleToggleSave}
-            />
-          ))}
+        <div className="space-y-8">
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map((prop) => (
+              <PropertyCard
+                key={prop.id}
+                property={prop}
+                onToggleSave={handleToggleSave}
+              />
+            ))}
+          </div>
+          {hasMore && (
+            <div ref={loadMoreRef} className="flex justify-center pt-2">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => void loadMore()}
+                className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-6 py-2.5 text-xs font-semibold text-ink shadow-xs hover:border-ink disabled:opacity-60"
+              >
+                <RefreshCw size={12} className={loadingMore ? "animate-spin" : ""} />
+                {loadingMore
+                  ? "Loading more properties..."
+                  : `Load more (${items.length} of ${totalCount})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
 

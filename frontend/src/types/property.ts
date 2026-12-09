@@ -146,6 +146,10 @@ export interface ClosestOptionsBundle {
 
 export interface PropertySearchResponse {
   items: Property[];
+  total?: number;
+  page?: number;
+  page_size?: number;
+  has_more?: boolean;
   price_swapped: boolean;
   effective_min_price?: number | null;
   effective_max_price?: number | null;
@@ -228,6 +232,10 @@ export interface PropertyFilters {
   ne_lng?: number;
   sw_lat?: number;
   sw_lng?: number;
+  page?: number;
+  page_size?: number;
+  limit?: number;
+  offset?: number;
 }
 
 export interface InferredLocation {

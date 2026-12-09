@@ -28,6 +28,9 @@ interface PropertyMapViewProps {
   onSearchBounds?: (bounds: MapBoundsBox) => void;
   heightClassName?: string;
   rounded?: boolean;
+  autoSearchOnMove?: boolean;
+  preserveViewport?: boolean;
+  isFetching?: boolean;
 }
 
 declare global {
@@ -113,6 +116,9 @@ export function PropertyMapView({
   onSearchBounds,
   heightClassName = "h-[520px]",
   rounded = true,
+  autoSearchOnMove = true,
+  preserveViewport = false,
+  isFetching = false,
 }: PropertyMapViewProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -128,6 +134,19 @@ export function PropertyMapView({
   onSearchBoundsRef.current = onSearchBounds;
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
+  const autoSearchRef = useRef(autoSearchOnMove);
+  autoSearchRef.current = autoSearchOnMove;
+  const preserveViewportRef = useRef(preserveViewport);
+  preserveViewportRef.current = preserveViewport;
+
+  const mapboxInstanceRef = useRef<MapboxMapInstance | null>(null);
+  const mapboxGlRef = useRef<Awaited<ReturnType<typeof loadMapboxGl>> | null>(null);
+  const mapboxMarkersRef = useRef<Array<{ remove: () => void }>>([]);
+  const leafletInstanceRef = useRef<L.Map | null>(null);
+  const leafletMarkersRef = useRef<L.Marker[]>([]);
+  const moveDebounceRef = useRef<number | null>(null);
+  const lastEmittedBoundsRef = useRef<string>("");
+  const [mapReadyTick, setMapReadyTick] = useState(0);
 
   const mappable = properties.filter(
     (p) => typeof p.latitude === "number" && typeof p.longitude === "number",
@@ -136,28 +155,53 @@ export function PropertyMapView({
   const mappableRef = useRef(mappable);
   mappableRef.current = mappable;
 
+  // Effect 1: Initialize map engine ONCE per provider (zero WebGL teardown on pan/zoom/pin updates)
   useEffect(() => {
     const currentMappable = mappableRef.current;
     if (!containerRef.current) return;
-    if (currentMappable.length === 0) return;
 
     let cancelled = false;
-    let leafletMap: L.Map | null = null;
-    let mapboxMap: MapboxMapInstance | null = null;
     const container = containerRef.current;
     container.innerHTML = "";
     setPendingBounds(null);
 
-    const centerLat = currentMappable[0].latitude ?? 6.4549;
-    const centerLng = currentMappable[0].longitude ?? 3.4346;
+    const centerLat = currentMappable[0]?.latitude ?? 6.4549;
+    const centerLng = currentMappable[0]?.longitude ?? 3.4346;
+
+    const cancelPendingBoundsEmit = () => {
+      if (moveDebounceRef.current) {
+        window.clearTimeout(moveDebounceRef.current);
+        moveDebounceRef.current = null;
+      }
+    };
+
+    const scheduleBoundsEmit = (bounds: MapBoundsBox) => {
+      if (!onSearchBoundsRef.current) return;
+      const boundsKey = `${bounds.ne_lat.toFixed(3)},${bounds.ne_lng.toFixed(3)},${bounds.sw_lat.toFixed(3)},${bounds.sw_lng.toFixed(3)}`;
+      if (boundsKey === lastEmittedBoundsRef.current) return;
+      if (autoSearchRef.current) {
+        cancelPendingBoundsEmit();
+        moveDebounceRef.current = window.setTimeout(() => {
+          lastEmittedBoundsRef.current = boundsKey;
+          setPendingBounds(null);
+          onSearchBoundsRef.current?.(bounds);
+        }, 900);
+      } else {
+        setPendingBounds(bounds);
+      }
+    };
 
     const initLeafletOsm = () => {
       if (cancelled || !containerRef.current) return;
-      leafletMap = L.map(containerRef.current, {
+      const lMap = L.map(containerRef.current, {
         center: [centerLat, centerLng],
         zoom: 11,
+        dragging: true,
+        touchZoom: true,
         scrollWheelZoom: true,
+        doubleClickZoom: true,
       });
+      leafletInstanceRef.current = lMap;
 
       let tileErrors = 0;
       const tiles = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -172,47 +216,27 @@ export function PropertyMapView({
         }
       });
 
-      tiles.addTo(leafletMap);
+      tiles.addTo(lMap);
 
-      const bounds: L.LatLngExpression[] = [];
-      for (const prop of currentMappable) {
-        const lat = prop.latitude as number;
-        const lng = prop.longitude as number;
-        bounds.push([lat, lng]);
-
-        const pricePill = L.divIcon({
-          className: "jajarent-map-pin",
-          html: `<div style="background:#023A2F;color:#fff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:1.5px solid #fff;">${formatNaira(prop.price_ngn)}</div>`,
-          iconSize: [96, 26],
-          iconAnchor: [48, 13],
+      let userMoved = false;
+      lMap.on("dragstart zoomstart", () => {
+        userMoved = true;
+        cancelPendingBoundsEmit();
+      });
+      lMap.on("moveend", () => {
+        if (!userMoved || !leafletInstanceRef.current) return;
+        const b = leafletInstanceRef.current.getBounds();
+        const ne = b.getNorthEast();
+        const sw = b.getSouthWest();
+        scheduleBoundsEmit({
+          ne_lat: Number(ne.lat.toFixed(5)),
+          ne_lng: Number(ne.lng.toFixed(5)),
+          sw_lat: Number(sw.lat.toFixed(5)),
+          sw_lng: Number(sw.lng.toFixed(5)),
         });
+      });
 
-        const marker = L.marker([lat, lng], { icon: pricePill }).addTo(leafletMap);
-        marker.bindPopup(createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)));
-      }
-
-      if (bounds.length > 1) {
-        leafletMap.fitBounds(L.latLngBounds(bounds), { padding: [36, 36] });
-      }
-
-      if (onSearchBoundsRef.current) {
-        let userMoved = false;
-        leafletMap.on("dragstart zoomstart", () => {
-          userMoved = true;
-        });
-        leafletMap.on("moveend", () => {
-          if (!userMoved || !leafletMap) return;
-          const b = leafletMap.getBounds();
-          const ne = b.getNorthEast();
-          const sw = b.getSouthWest();
-          setPendingBounds({
-            ne_lat: Number(ne.lat.toFixed(5)),
-            ne_lng: Number(ne.lng.toFixed(5)),
-            sw_lat: Number(sw.lat.toFixed(5)),
-            sw_lng: Number(sw.lng.toFixed(5)),
-          });
-        });
-      }
+      setMapReadyTick((t) => t + 1);
     };
 
     if (activeProvider === "google") {
@@ -274,8 +298,16 @@ export function PropertyMapView({
             },
             center: [centerLng, centerLat],
             zoom: 10.5,
+            dragPan: true,
+            scrollZoom: true,
+            touchZoomRotate: true,
+            touchPitch: false,
+            dragRotate: false,
+            cooperativeGestures: false,
           });
-          mapboxMap = mbMap;
+          mapboxInstanceRef.current = mbMap;
+          mapboxGlRef.current = mapboxgl;
+          mbMap.touchZoomRotate?.disableRotation?.();
 
           mbMap.addControl(new mapboxgl.NavigationControl({ showCompass: false }), "bottom-right");
 
@@ -304,46 +336,28 @@ export function PropertyMapView({
             }
           });
 
-          const bounds = new mapboxgl.LngLatBounds();
-          for (const prop of currentMappable) {
-            const lat = prop.latitude as number;
-            const lng = prop.longitude as number;
-            bounds.extend([lng, lat]);
-
-            const popup = new mapboxgl.Popup({ offset: 18 }).setDOMContent(
-              createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)),
-            );
-            new mapboxgl.Marker({ element: createPricePillElement(prop.price_ngn) })
-              .setLngLat([lng, lat])
-              .setPopup(popup)
-              .addTo(mbMap);
-          }
-
-          if (currentMappable.length > 1) {
-            mbMap.fitBounds(bounds, { padding: 48, maxZoom: 15 });
-          }
-
-          if (onSearchBoundsRef.current) {
-            let userMoved = false;
-            const markMoved = () => {
-              userMoved = true;
-            };
-            mbMap.on("dragstart", markMoved);
-            mbMap.on("zoomstart", markMoved);
-            mbMap.on("moveend", () => {
-              if (!userMoved || !mapboxMap) return;
-              const b = mapboxMap.getBounds();
-              if (!b) return;
-              const ne = b.getNorthEast();
-              const sw = b.getSouthWest();
-              setPendingBounds({
-                ne_lat: Number(ne.lat.toFixed(5)),
-                ne_lng: Number(ne.lng.toFixed(5)),
-                sw_lat: Number(sw.lat.toFixed(5)),
-                sw_lng: Number(sw.lng.toFixed(5)),
-              });
+          let userMoved = false;
+          const markMoved = () => {
+            userMoved = true;
+            cancelPendingBoundsEmit();
+          };
+          mbMap.on("dragstart", markMoved);
+          mbMap.on("zoomstart", markMoved);
+          mbMap.on("moveend", () => {
+            if (!userMoved || !mapboxInstanceRef.current) return;
+            const b = mapboxInstanceRef.current.getBounds();
+            if (!b) return;
+            const ne = b.getNorthEast();
+            const sw = b.getSouthWest();
+            scheduleBoundsEmit({
+              ne_lat: Number(ne.lat.toFixed(5)),
+              ne_lng: Number(ne.lng.toFixed(5)),
+              sw_lat: Number(sw.lat.toFixed(5)),
+              sw_lng: Number(sw.lng.toFixed(5)),
             });
-          }
+          });
+
+          setMapReadyTick((t) => t + 1);
         })
         .catch(() => {
           if (!cancelled) {
@@ -357,18 +371,85 @@ export function PropertyMapView({
 
     return () => {
       cancelled = true;
-      if (mapboxMap) {
-        mapboxMap.remove();
-        mapboxMap = null;
+      if (moveDebounceRef.current) {
+        window.clearTimeout(moveDebounceRef.current);
+        moveDebounceRef.current = null;
       }
-      if (leafletMap) {
-        leafletMap.remove();
-        leafletMap = null;
+      mapboxMarkersRef.current.forEach((m) => m.remove());
+      mapboxMarkersRef.current = [];
+      leafletMarkersRef.current.forEach((m) => m.remove());
+      leafletMarkersRef.current = [];
+      if (mapboxInstanceRef.current) {
+        mapboxInstanceRef.current.remove();
+        mapboxInstanceRef.current = null;
+      }
+      if (leafletInstanceRef.current) {
+        leafletInstanceRef.current.remove();
+        leafletInstanceRef.current = null;
       }
     };
-  }, [activeProvider, mappableKey]);
+  }, [activeProvider]);
 
-  if (mappable.length === 0) {
+  // Effect 2: Sync pins in-place whenever properties change (zero flicker on zoom/pan/scroll)
+  useEffect(() => {
+    const currentMappable = mappableRef.current;
+
+    if (activeProvider === "mapbox" && mapboxInstanceRef.current && mapboxGlRef.current) {
+      const mbMap = mapboxInstanceRef.current;
+      const mapboxgl = mapboxGlRef.current;
+
+      mapboxMarkersRef.current.forEach((m) => m.remove());
+      mapboxMarkersRef.current = [];
+
+      const bounds = new mapboxgl.LngLatBounds();
+      for (const prop of currentMappable) {
+        const lat = prop.latitude as number;
+        const lng = prop.longitude as number;
+        bounds.extend([lng, lat]);
+
+        const popup = new mapboxgl.Popup({ offset: 18 }).setDOMContent(
+          createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)),
+        );
+        const marker = new mapboxgl.Marker({ element: createPricePillElement(prop.price_ngn) })
+          .setLngLat([lng, lat])
+          .setPopup(popup)
+          .addTo(mbMap);
+        mapboxMarkersRef.current.push(marker);
+      }
+
+      if (currentMappable.length > 1 && !preserveViewportRef.current) {
+        mbMap.fitBounds(bounds, { padding: 48, maxZoom: 15 });
+      }
+    } else if (activeProvider === "osm" && leafletInstanceRef.current) {
+      const lMap = leafletInstanceRef.current;
+      leafletMarkersRef.current.forEach((m) => m.remove());
+      leafletMarkersRef.current = [];
+
+      const bounds: L.LatLngExpression[] = [];
+      for (const prop of currentMappable) {
+        const lat = prop.latitude as number;
+        const lng = prop.longitude as number;
+        bounds.push([lat, lng]);
+
+        const pricePill = L.divIcon({
+          className: "jajarent-map-pin",
+          html: `<div style="background:#023A2F;color:#fff;padding:4px 9px;border-radius:999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.22);border:1.5px solid #fff;">${formatNaira(prop.price_ngn)}</div>`,
+          iconSize: [96, 26],
+          iconAnchor: [48, 13],
+        });
+
+        const marker = L.marker([lat, lng], { icon: pricePill }).addTo(lMap);
+        marker.bindPopup(createPopupDom(prop, () => navigateRef.current(`/properties/${prop.slug}`)));
+        leafletMarkersRef.current.push(marker);
+      }
+
+      if (bounds.length > 1 && !preserveViewportRef.current) {
+        lMap.fitBounds(L.latLngBounds(bounds), { padding: [36, 36] });
+      }
+    }
+  }, [activeProvider, mappableKey, mapReadyTick]);
+
+  if (mappable.length === 0 && !preserveViewport) {
     return (
       <div className="flex flex-col items-center justify-center rounded-3xl border border-line bg-stone/50 p-10 text-center">
         <MapPin size={22} className="text-ink-muted" />
@@ -398,7 +479,11 @@ export function PropertyMapView({
         )}
       >
         <div ref={containerRef} className={cn("w-full", heightClassName)} />
-        {pendingBounds && onSearchBounds ? (
+        {isFetching ? (
+          <div className="pointer-events-none absolute top-3 left-1/2 z-[400] inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3.5 py-1.5 text-[11px] font-semibold text-ink shadow-md backdrop-blur-sm">
+            <RotateCw size={12} className="animate-spin text-brand" /> Updating area...
+          </div>
+        ) : pendingBounds && onSearchBounds ? (
           <button
             type="button"
             onClick={() => {

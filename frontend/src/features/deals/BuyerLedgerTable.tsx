@@ -1,5 +1,6 @@
+import { useEffect, useState } from "react";
 import { Eye, ReceiptText } from "lucide-react";
-import { EmptyState, GlassBentoCard } from "../../components/ui";
+import { EmptyState, GlassBentoCard, PaginationBar } from "../../components/ui";
 import { formatDate, formatNaira } from "../../lib/format";
 import type { Transaction } from "../../types";
 
@@ -9,6 +10,13 @@ interface BuyerLedgerTableProps {
 }
 
 export function BuyerLedgerTable({ transactions, onSelect }: BuyerLedgerTableProps) {
+  const [page, setPage] = useState(1);
+  const pageSize = 15;
+
+  useEffect(() => {
+    setPage(1);
+  }, [transactions.length]);
+
   if (transactions.length === 0) {
     return (
       <EmptyState
@@ -19,11 +27,13 @@ export function BuyerLedgerTable({ transactions, onSelect }: BuyerLedgerTablePro
     );
   }
 
+  const pageTxns = transactions.slice((page - 1) * pageSize, page * pageSize);
+
   return (
     <GlassBentoCard className="overflow-hidden p-0">
       {/* Mobile Card List */}
       <div className="divide-y divide-line md:hidden">
-        {transactions.map((txn) => (
+        {pageTxns.map((txn) => (
           <div
             key={txn.id}
             onClick={() => onSelect(txn)}
@@ -81,7 +91,7 @@ export function BuyerLedgerTable({ transactions, onSelect }: BuyerLedgerTablePro
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
-            {transactions.map((txn) => (
+            {pageTxns.map((txn) => (
               <tr
                 key={txn.id}
                 onClick={() => onSelect(txn)}
@@ -130,6 +140,15 @@ export function BuyerLedgerTable({ transactions, onSelect }: BuyerLedgerTablePro
           </tbody>
         </table>
       </div>
+      <PaginationBar
+        page={page}
+        hasNext={page * pageSize < transactions.length}
+        totalItems={transactions.length}
+        pageSize={pageSize}
+        currentCount={pageTxns.length}
+        onPageChange={setPage}
+        className="rounded-none border-x-0 border-b-0"
+      />
     </GlassBentoCard>
   );
 }
