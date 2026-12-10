@@ -77,7 +77,7 @@ export function MessagesPage() {
       <GlassBentoCard className="overflow-hidden p-0">
         <div className="grid md:grid-cols-12">
           <div
-            className={`border-b border-line md:col-span-4 md:block md:border-r md:border-b-0 ${
+            className={`min-w-0 border-b border-line md:col-span-4 md:block md:border-r md:border-b-0 ${
               mobileShowChat ? "hidden" : "block"
             }`}
           >
@@ -97,7 +97,7 @@ export function MessagesPage() {
               />
             )}
           </div>
-          <div className={`md:col-span-8 md:block ${mobileShowChat ? "block" : "hidden"}`}>
+          <div className={`min-w-0 md:col-span-8 md:block ${mobileShowChat ? "block" : "hidden"}`}>
             <div className="flex items-center gap-2 border-b border-line bg-stone/60 px-4 py-2.5 md:hidden">
               <button
                 type="button"

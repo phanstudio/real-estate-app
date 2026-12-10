@@ -103,7 +103,7 @@ export function UserManagementTable({
         </div>
       )}
       {/* Mobile Card View */}
-      <div className="divide-y divide-line md:hidden">
+      <div className="divide-y divide-line xl:hidden">
         {pageUsers.map((u) => (
           <div key={u.id} className="space-y-3 p-4">
             <div className="flex items-start justify-between gap-2">
@@ -167,7 +167,7 @@ export function UserManagementTable({
       </div>
 
       {/* Desktop Table */}
-      <div className="hidden overflow-x-auto md:block">
+      <div className="hidden overflow-x-auto xl:block">
         <table className="w-full min-w-[760px] border-collapse text-left text-sm">
           <thead>
             <tr className="border-b border-line bg-stone/70 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">

@@ -21,17 +21,20 @@ export function GlassBentoCard({
   className,
   children,
 }: GlassBentoCardProps) {
+  // Edge-to-edge cards (tables) still need breathing room around the title row.
+  const flush = /(^|\s)p-0(\s|$)/.test(className ?? "");
+
   return (
     <section
       className={cn(
-        "rounded-3xl p-5 transition-all",
+        "min-w-0 rounded-[18px] p-5 transition-all",
         dark ? "glass-bento-dark" : "glass-bento",
         className,
       )}
     >
       {(title || action || onExpand) && (
-        <header className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <header className={cn("flex items-center justify-between gap-3", flush ? "border-b border-line px-5 py-4" : "mb-4")}>
+          <div className="flex min-w-0 items-center gap-2.5">
             {icon && (
               <span
                 className={cn(

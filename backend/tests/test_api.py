@@ -45,6 +45,40 @@ class RealEstatePlatformTests(unittest.TestCase):
         self.assertEqual(res.status_code, 200, res.text)
         return res.json()
 
+    def test_admin_analytics_exposes_dashboard_breakdowns(self) -> None:
+        admin_auth = self._login("admin@jajarent.com")
+        headers = {"Authorization": f"Bearer {admin_auth['token']}"}
+        res = self.client.get("/api/analytics/admin", headers=headers)
+        self.assertEqual(res.status_code, 200, res.text)
+        data = res.json()
+
+        self.assertEqual(set(data["role_breakdown"]), {"admin", "landlord", "agent", "customer"})
+        self.assertEqual(sum(data["role_breakdown"].values()), data["total_users"])
+        self.assertEqual(len(data["monthly_series"]), 12)
+        latest = data["monthly_series"][-1]
+        for key in ("label", "listings_created", "listings_published", "deals_closed", "gmv_ngn"):
+            self.assertIn(key, latest)
+        # Seeded listings are created "now", so the current month must carry them.
+        self.assertGreater(latest["listings_created"], 0)
+        self.assertLessEqual(data["new_users_30d"], data["total_users"])
+        self.assertIsInstance(data["kyc_pending_count"], int)
+        self.assertIsInstance(data["ops_open_count"], int)
+        self.assertTrue(all("listing_type" in row for row in data["listing_type_breakdown"]))
+
+        customer_auth = self._login("customer@jajarent.com")
+        forbidden = self.client.get(
+            "/api/analytics/admin",
+            headers={"Authorization": f"Bearer {customer_auth['token']}"},
+        )
+        self.assertEqual(forbidden.status_code, 403)
+
+    def test_registration_rejects_blank_name(self) -> None:
+        res = self.client.post(
+            "/api/auth/register",
+            json={"name": "   ", "email": "blank@jajarent.com", "password": "password123", "role": "agent"},
+        )
+        self.assertEqual(res.status_code, 400, res.text)
+
     def test_rbac_config_and_registration_guards(self) -> None:
         rbac = self.client.get("/api/auth/rbac")
         self.assertEqual(rbac.status_code, 200)

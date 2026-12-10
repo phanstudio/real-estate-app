@@ -232,7 +232,7 @@ export function AdminOpsQueuePage() {
       )}
 
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="space-y-4 lg:col-span-7">
+        <div className="min-w-0 space-y-4 lg:col-span-7">
           <GlassBentoCard title={`Ops Review Cases (${cases.length})`} icon={<ShieldAlert size={15} />}>
             <div className="mb-3 flex flex-wrap gap-1.5">
               {(["open", "resolved", "all"] as const).map((st) => (
@@ -493,7 +493,7 @@ export function AdminOpsQueuePage() {
           </GlassBentoCard>
         </div>
 
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <GlassBentoCard title="Agent Record (Ops Only - Private)" icon={<AlertTriangle size={15} />}>
             {!selectedRecord ? (
               <p className="text-xs text-ink-muted">

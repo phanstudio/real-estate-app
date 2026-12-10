@@ -40,8 +40,8 @@ export function AdminReviewQueuePage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <h1 className="font-display text-2xl font-semibold text-ink">
             Property Review Pipeline
           </h1>
@@ -50,7 +50,7 @@ export function AdminReviewQueuePage() {
             publishing.
           </p>
         </div>
-        <div className="w-56">
+        <div className="w-full sm:w-56">
           <Combobox
             options={QUEUE_STATUS_OPTIONS}
             value={queueStatus}
@@ -114,7 +114,7 @@ export function AdminReviewQueuePage() {
 
           <div
             className={cn(
-              "lg:col-span-8 lg:block",
+              "min-w-0 lg:col-span-8 lg:block",
               mobileInspectorOpen ? "block" : "hidden",
             )}
           >

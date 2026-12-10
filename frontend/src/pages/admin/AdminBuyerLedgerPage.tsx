@@ -70,23 +70,20 @@ export function AdminBuyerLedgerPage() {
   }, [loadLedger]);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl font-semibold text-ink">
-            Admin Buyer & Tenant Ledger
-          </h1>
-          <p className="text-sm text-ink-muted">
-            Full audit log of who bought or rented every property, total ₦ fees paid, and pending
-            offline confirmations.
+    <div className="space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-display text-2xl font-semibold text-ink">Buyer &amp; Tenant Ledger</h1>
+          <p className="mt-0.5 text-sm text-ink-muted">
+            Who bought or rented each property, the total ₦ paid, and offline payments awaiting confirmation.
           </p>
         </div>
         <button
           type="button"
           onClick={() => setRecordOpen(true)}
-          className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2.5 text-xs font-medium text-white hover:opacity-90"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-brand px-3.5 py-2.5 text-xs font-medium text-white shadow-sm transition-colors hover:bg-brand-hover"
         >
-          <Plus size={14} /> Record Offline Sale / Rental
+          <Plus size={14} /> Record offline sale / rental
         </button>
       </div>
 

@@ -81,6 +81,23 @@ export interface AdminAnalytics {
   total_views: number;
   status_breakdown: Record<string, number>;
   state_breakdown: { state: string; count: number }[];
+  role_breakdown: Record<"admin" | "landlord" | "agent" | "customer", number>;
+  new_users_30d: number;
+  new_listings_30d: number;
+  listing_type_breakdown: { listing_type: string; count: number }[];
+  kyc_pending_count: number;
+  ops_open_count: number;
+  monthly_series: AdminMonthlyPoint[];
+}
+
+export interface AdminMonthlyPoint {
+  label: string;
+  year: number;
+  month: number;
+  listings_created: number;
+  listings_published: number;
+  deals_closed: number;
+  gmv_ngn: number;
 }
 
 export interface StudioAnalytics {

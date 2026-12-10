@@ -13,3 +13,4 @@ export * from "./MediaUploader";
 export * from "./BrandLogo";
 export * from "./EmptyState";
 export * from "./PaginationBar";
+export * from "./DashCard";
