@@ -36,19 +36,14 @@ export function GlassBentoCard({
         <header className={cn("flex items-center justify-between gap-3", flush ? "border-b border-line px-5 py-4" : "mb-4")}>
           <div className="flex min-w-0 items-center gap-2.5">
             {icon && (
-              <span
-                className={cn(
-                  "flex h-8 w-8 items-center justify-center rounded-full text-sm",
-                  dark ? "bg-white/10 text-white" : "bg-black/5 text-ink",
-                )}
-              >
+              <span className={cn("flex shrink-0 items-center", dark ? "text-white/70" : "text-ink-faint")}>
                 {icon}
               </span>
             )}
             {title && (
               <h3
                 className={cn(
-                  "text-sm font-medium tracking-tight",
+                  "font-sans text-sm font-semibold tracking-tight",
                   dark ? "text-white/90" : "text-ink",
                 )}
               >

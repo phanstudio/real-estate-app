@@ -89,7 +89,7 @@ const NAV_SECTIONS: NavSection[] = [
     id: "trust",
     heading: "Trust & Safety",
     items: [
-      { label: "Identity KYC", to: "/studio/kyc", icon: ShieldCheck, permission: "dashboard.uploader", hideForAdmin: true },
+      { label: "Identity Verification", to: "/studio/kyc", icon: ShieldCheck, permission: "dashboard.uploader", hideForAdmin: true },
       { label: "Advertiser KYC", to: "/admin/kyc", icon: UserCheck, permission: "users.manage", badge: "kyc" },
       { label: "Ops Review Queue", to: "/admin/ops", icon: ShieldAlert, permission: "ops.review", badge: "ops" },
     ],
@@ -97,7 +97,7 @@ const NAV_SECTIONS: NavSection[] = [
   {
     id: "team",
     heading: "Team Management",
-    items: [{ label: "Users & RBAC", to: "/admin/users", icon: Users, permission: "users.manage" }],
+    items: [{ label: "Users & Roles", to: "/admin/users", icon: Users, permission: "users.manage" }],
   },
   {
     id: "studio",

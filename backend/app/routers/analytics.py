@@ -191,14 +191,6 @@ def get_studio_analytics(
         "upcoming_inspections_count": sum(
             1 for i in inspections if i.status in {"requested", "confirmed"}
         ),
-        "views_series": [
-            {"label": "6AM", "views": max(18, total_views // 12)},
-            {"label": "9AM", "views": max(34, total_views // 6)},
-            {"label": "12PM", "views": max(52, total_views // 4)},
-            {"label": "3PM", "views": max(46, total_views // 5)},
-            {"label": "6PM", "views": max(68, total_views // 3)},
-            {"label": "9PM", "views": max(41, total_views // 5)},
-        ],
     }
 
 

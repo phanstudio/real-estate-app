@@ -1,16 +1,7 @@
 import { useEffect, useState } from "react";
 import { Ban, Pencil, RotateCcw, Star, Trash2 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import {
-  Combobox,
-  GlassBentoCard,
-  Modal,
-  NairaPrice,
-  PaginationBar,
-  StatusPill,
-  TitleBadge,
-  type ComboboxOption,
-} from "../../components/ui";
+import { Combobox, GlassBentoCard, Modal, NairaPrice, PageHeader, PaginationBar, StatusPill, TitleBadge, type ComboboxOption } from "../../components/ui";
 import { propertiesApi } from "../../lib/api";
 import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
@@ -133,35 +124,34 @@ export function AdminPropertiesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <h1 className="font-display text-2xl font-semibold text-ink">All Properties</h1>
-          <p className="text-sm text-ink-muted">
-            Full cross-role visibility, moderation, suspension, and removal controls.
-          </p>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <input
-            type="text"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Search title or district..."
-            className="input-field min-h-[40px] py-2 sm:w-60"
-          />
-          <div className="w-full sm:w-48">
-            <Combobox
-              options={STATUS_OPTS}
-              value={status}
-              onChange={(v) => {
-                setStatus(v);
-                setPage(1);
-              }}
-              placeholder="Filter status"
+    <div className="space-y-4 sm:space-y-6">
+      <PageHeader
+        title="All Properties"
+        description="Search, feature, suspend or remove any listing."
+        actions={
+          <>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Search title or area..."
+              aria-label="Search properties"
+              className="input-field min-h-[40px] w-full py-2 sm:w-60"
             />
-          </div>
-        </div>
-      </div>
+            <div className="w-full sm:w-48">
+              <Combobox
+                options={STATUS_OPTS}
+                value={status}
+                onChange={(v) => {
+                  setStatus(v);
+                  setPage(1);
+                }}
+                placeholder="All stages"
+              />
+            </div>
+          </>
+        }
+      />
 
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-danger">

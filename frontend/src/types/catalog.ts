@@ -112,5 +112,4 @@ export interface StudioAnalytics {
   closed_volume_ngn: number;
   active_offers_count: number;
   upcoming_inspections_count: number;
-  views_series: { label: string; views: number }[];
 }
