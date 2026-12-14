@@ -167,6 +167,7 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         legal_fee_ngn=max(payload.legal_fee_ngn, 0),
         caution_fee_ngn=max(payload.caution_fee_ngn, 0),
         service_charge_ngn=max(payload.service_charge_ngn, 0),
+        inspection_fee_ngn=max(payload.inspection_fee_ngn, 0),
         state=state,
         city=city,
         area=area,

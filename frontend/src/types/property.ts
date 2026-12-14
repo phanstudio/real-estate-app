@@ -51,6 +51,7 @@ export interface Property {
   legal_fee_ngn: number;
   caution_fee_ngn: number;
   service_charge_ngn: number;
+  inspection_fee_ngn?: number;
   total_initial_ngn: number;
   state: string;
   city: string;
@@ -187,6 +188,7 @@ export interface PropertyPayload {
   legal_fee_ngn: number;
   caution_fee_ngn: number;
   service_charge_ngn: number;
+  inspection_fee_ngn?: number;
   state: string;
   city: string;
   area: string;

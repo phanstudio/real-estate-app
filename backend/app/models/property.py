@@ -23,6 +23,7 @@ class Property(SQLModel, table=True):
     legal_fee_ngn: int = Field(default=0)
     caution_fee_ngn: int = Field(default=0)
     service_charge_ngn: int = Field(default=0)
+    inspection_fee_ngn: int = Field(default=0)
 
     # Nigerian Location
     state: str = Field(index=True)

@@ -6,6 +6,7 @@ from sqlmodel import Field, Session, SQLModel, func, select
 
 from ..database import get_session
 from ..models.ops import AgentCancellationLog, OpsReviewCase, OpsSettings
+from ..models.payment import Payment
 from ..models.review import Review, ReviewDispute
 from ..models.user import User
 from ..rbac import require_permission
@@ -23,6 +24,9 @@ class OpsSettingsRead(SQLModel):
     cancellation_window_days: int
     low_rating_threshold: float
     low_rating_min_reviews: int
+    booking_response_window_hours: int
+    booking_payment_window_hours: int
+    booking_platform_fee_ngn: int
     updated_at: datetime
 
 
@@ -31,6 +35,9 @@ class OpsSettingsUpdate(SQLModel):
     cancellation_window_days: Optional[int] = Field(default=None, ge=1, le=365)
     low_rating_threshold: Optional[float] = Field(default=None, ge=1.0, le=5.0)
     low_rating_min_reviews: Optional[int] = Field(default=None, ge=1, le=100)
+    booking_response_window_hours: Optional[int] = Field(default=None, ge=1, le=168)
+    booking_payment_window_hours: Optional[int] = Field(default=None, ge=1, le=168)
+    booking_platform_fee_ngn: Optional[int] = Field(default=None, ge=0, le=500000)
 
 
 class OpsDisputedReviewSnippet(SQLModel):
@@ -117,6 +124,12 @@ def update_ops_settings(
         cfg.low_rating_threshold = payload.low_rating_threshold
     if payload.low_rating_min_reviews is not None:
         cfg.low_rating_min_reviews = payload.low_rating_min_reviews
+    if payload.booking_response_window_hours is not None:
+        cfg.booking_response_window_hours = payload.booking_response_window_hours
+    if payload.booking_payment_window_hours is not None:
+        cfg.booking_payment_window_hours = payload.booking_payment_window_hours
+    if payload.booking_platform_fee_ngn is not None:
+        cfg.booking_platform_fee_ngn = payload.booking_platform_fee_ngn
     cfg.updated_at = utc_now()
     session.add(cfg)
     session.commit()
@@ -131,6 +144,7 @@ class OpsQueueCounts(SQLModel):
     reviews_held: int
     reviews_published: int
     reviews_removed: int
+    payments_flagged_reconciliation: int = 0
 
 
 @router.get("/queue-counts", response_model=OpsQueueCounts)
@@ -149,6 +163,9 @@ def get_ops_queue_counts(
             select(Review.moderation_status, func.count()).group_by(Review.moderation_status)
         ).all()
     )
+    flagged_payments = session.exec(
+        select(func.count(Payment.id)).where(Payment.reconciliation_status == "flagged")
+    ).one()
     return OpsQueueCounts(
         cases_open=int(case_counts.get("open", 0)),
         cases_resolved=int(case_counts.get("resolved", 0)),
@@ -156,6 +173,7 @@ def get_ops_queue_counts(
         reviews_held=int(review_counts.get("held", 0)),
         reviews_published=int(review_counts.get("published", 0)),
         reviews_removed=int(review_counts.get("removed", 0)),
+        payments_flagged_reconciliation=int(flagged_payments or 0),
     )
 
 

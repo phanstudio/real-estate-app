@@ -6,19 +6,36 @@ from sqlmodel import Session, or_, select
 
 from ..database import get_session
 from ..models.deal import Inspection
-from ..models.ops import AgentCancellationLog, OpsReviewCase, OpsSettings
+from ..models.ops import AgentCancellationLog, OpsReviewCase
 from ..models.property import Property
 from ..models.user import User
 from ..rbac import get_current_user, require_permission
 from ..schemas.deal import (
+    BookingPaymentInitRequest,
+    BookingPaymentInitResponse,
+    InspectionAcceptRequest,
     InspectionCancelOrNoShowRequest,
     InspectionCreate,
+    InspectionDeclineRequest,
     InspectionRead,
     InspectionUpdate,
     PriorityRebookRequest,
     PrioritySlotOption,
 )
 from ..security import new_id, to_utc_naive, utc_now
+from ..services.booking_payments import (
+    ACTIVE_SLOT_STATUSES,
+    CANCELLABLE_STATUSES,
+    CONFIRMED_VIEWING_STATUSES,
+    accept_inspection_booking,
+    build_fee_snapshot,
+    compute_response_deadline,
+    decline_inspection_booking,
+    expire_overdue_inspections,
+    get_or_create_ops_settings,
+    initialize_booking_payment,
+    sync_inspection_expiration,
+)
 from ..services.hydrators import hydrate_inspections
 from ..services.notifications import notify_user
 from ..services.review_moderation import create_review_prompt_if_needed
@@ -32,11 +49,12 @@ def _has_host_overlap(
     scheduled_at: datetime,
     exclude_id: Optional[str] = None,
 ) -> bool:
+    expire_overdue_inspections(session, host_id=host_id)
     window_start = scheduled_at - timedelta(minutes=59)
     window_end = scheduled_at + timedelta(minutes=59)
     stmt = select(Inspection).where(
         Inspection.host_id == host_id,
-        Inspection.status.in_(["requested", "confirmed"]),
+        Inspection.status.in_(ACTIVE_SLOT_STATUSES),
         Inspection.scheduled_at >= window_start,
         Inspection.scheduled_at <= window_end,
     )
@@ -45,17 +63,16 @@ def _has_host_overlap(
     return session.exec(stmt).first() is not None
 
 
-def _get_or_create_ops_settings(session: Session) -> OpsSettings:
-    cfg = session.get(OpsSettings, "default")
-    if not cfg:
-        cfg = OpsSettings(id="default")
-        session.add(cfg)
-        session.flush()
-    return cfg
+def _can_manage_as_host(user: User, item: Inspection, prop: Optional[Property]) -> bool:
+    if user.role == "admin":
+        return True
+    if user.id == item.host_id:
+        return True
+    return prop is not None and user.id in {prop.landlord_id, prop.agent_id}
 
 
 def _check_cancellation_pattern(session: Session, agent: User) -> Optional[OpsReviewCase]:
-    cfg = _get_or_create_ops_settings(session)
+    cfg = get_or_create_ops_settings(session)
     cutoff = utc_now() - timedelta(days=cfg.cancellation_window_days)
     recent_logs = session.exec(
         select(AgentCancellationLog).where(
@@ -117,6 +134,9 @@ def book_inspection(
     if not host or not host.is_active or host.is_suspended:
         raise HTTPException(status_code=400, detail="The listing representative is currently unavailable")
 
+    now = utc_now()
+    expire_overdue_inspections(session, now=now, host_id=host_id, customer_id=user.id)
+
     if _has_host_overlap(session, host_id, sched):
         raise HTTPException(
             status_code=409,
@@ -127,13 +147,17 @@ def book_inspection(
         select(Inspection).where(
             Inspection.property_id == prop.id,
             Inspection.customer_id == user.id,
-            Inspection.status.in_(["requested", "confirmed"]),
+            Inspection.status.in_(ACTIVE_SLOT_STATUSES),
             Inspection.scheduled_at >= sched - timedelta(minutes=59),
             Inspection.scheduled_at <= sched + timedelta(minutes=59),
         )
     ).first()
     if dup_customer:
         raise HTTPException(status_code=409, detail="You already have an active viewing scheduled for this time")
+
+    cfg = get_or_create_ops_settings(session)
+    response_deadline = compute_response_deadline(now, sched, cfg.booking_response_window_hours)
+    inspection_fee, platform_fee, total_fee, fee_snapshot = build_fee_snapshot(prop, cfg, now)
 
     item = Inspection(
         id=new_id(),
@@ -142,16 +166,28 @@ def book_inspection(
         host_id=host_id,
         scheduled_at=sched,
         mode=payload.mode,
-        status="requested",
+        status="pending_advertiser",
         notes=payload.notes.strip(),
+        response_deadline=response_deadline,
+        inspection_fee_ngn=inspection_fee,
+        platform_fee_ngn=platform_fee,
+        total_fee_ngn=total_fee,
+        fee_currency="NGN",
+        fee_snapshot_json=fee_snapshot,
+        created_at=now,
+        updated_at=now,
     )
     session.add(item)
+    fee_note = f" (Viewing fee snapshot: ₦{total_fee:,})" if total_fee > 0 else ""
     notify_user(
         session,
         user=host,
         category="inspection",
-        title="New viewing request",
-        body=f"{user.name} requested a {payload.mode.replace('_', ' ')} viewing for {prop.title}.",
+        title="New viewing request (24h response window)",
+        body=(
+            f"{user.name} requested a {payload.mode.replace('_', ' ')} viewing for {prop.title}{fee_note}. "
+            f"Respond before {response_deadline.strftime('%d %b %Y, %H:%M UTC')}."
+        ),
         target_route="/studio/deals",
         send_push=True,
         send_email=False,
@@ -162,6 +198,15 @@ def book_inspection(
     return hydrate_inspections(session, [item])[0]
 
 
+@router.post("/expire-overdue")
+def sweep_overdue_inspections(
+    _: User = Depends(require_permission("ops.review")),
+    session: Session = Depends(get_session),
+):
+    expired_count = expire_overdue_inspections(session, commit=True)
+    return {"expired_count": expired_count}
+
+
 @router.get("", response_model=List[InspectionRead])
 def list_inspections(
     status: Optional[str] = None,
@@ -170,6 +215,7 @@ def list_inspections(
     user: User = Depends(get_current_user),
     session: Session = Depends(get_session),
 ):
+    expire_overdue_inspections(session, commit=True)
     if user.role == "admin":
         stmt = select(Inspection)
     else:
@@ -191,6 +237,106 @@ def list_inspections(
     return hydrate_inspections(session, session.exec(stmt).all())
 
 
+@router.get("/{inspection_id}", response_model=InspectionRead)
+def get_inspection(
+    inspection_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    prop = session.get(Property, item.property_id)
+    if (
+        user.role != "admin"
+        and user.id not in {item.customer_id, item.host_id}
+        and not (prop is not None and user.id in {prop.landlord_id, prop.agent_id})
+    ):
+        raise HTTPException(status_code=403, detail="Not authorized to view this inspection")
+    if sync_inspection_expiration(session, item):
+        session.commit()
+        session.refresh(item)
+    return hydrate_inspections(session, [item])[0]
+
+
+@router.post("/{inspection_id}/accept", response_model=InspectionRead)
+def accept_inspection(
+    inspection_id: str,
+    payload: Optional[InspectionAcceptRequest] = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    prop = session.get(Property, item.property_id)
+    if not _can_manage_as_host(user, item, prop):
+        raise HTTPException(status_code=403, detail="Only the responsible advertiser or admin can accept a booking")
+    accept_inspection_booking(
+        session,
+        item=item,
+        actor=user,
+        notes=payload.notes if payload else None,
+    )
+    session.commit()
+    session.refresh(item)
+    return hydrate_inspections(session, [item])[0]
+
+
+@router.post("/{inspection_id}/decline", response_model=InspectionRead)
+def decline_inspection(
+    inspection_id: str,
+    payload: Optional[InspectionDeclineRequest] = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    prop = session.get(Property, item.property_id)
+    if not _can_manage_as_host(user, item, prop):
+        raise HTTPException(status_code=403, detail="Only the responsible advertiser or admin can decline a booking")
+    decline_inspection_booking(
+        session,
+        item=item,
+        actor=user,
+        reason=payload.reason if payload else "",
+    )
+    session.commit()
+    session.refresh(item)
+    return hydrate_inspections(session, [item])[0]
+
+
+@router.post("/{inspection_id}/pay", response_model=BookingPaymentInitResponse)
+def pay_for_inspection(
+    inspection_id: str,
+    payload: Optional[BookingPaymentInitRequest] = None,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    if user.role != "admin" and user.id != item.customer_id:
+        raise HTTPException(status_code=403, detail="Only the booking renter can initiate payment")
+    renter = session.get(User, item.customer_id) or user
+    payment, updated_booking = initialize_booking_payment(
+        session,
+        booking=item,
+        renter=renter,
+        callback_url=payload.callback_url if payload else None,
+    )
+    return BookingPaymentInitResponse(
+        booking_id=updated_booking.id,
+        payment_id=payment.id,
+        reference=payment.reference,
+        amount_ngn=payment.amount_ngn,
+        currency=payment.currency,
+        authorization_url=payment.authorization_url or "",
+        payment_deadline=updated_booking.payment_deadline,
+    )
+
+
 @router.patch("/{inspection_id}", response_model=InspectionRead)
 def update_inspection(
     inspection_id: str,
@@ -202,12 +348,19 @@ def update_inspection(
     if not item:
         raise HTTPException(status_code=404, detail="Inspection not found")
 
+    if sync_inspection_expiration(session, item):
+        session.commit()
+        raise HTTPException(
+            status_code=400,
+            detail="This booking has expired because its deadline elapsed.",
+        )
+
     prop = session.get(Property, item.property_id)
     is_partner_owner = prop is not None and user.id in {prop.landlord_id, prop.agent_id}
     if user.role != "admin" and user.id not in {item.customer_id, item.host_id} and not is_partner_owner:
         raise HTTPException(status_code=403, detail="Not authorized to update this inspection")
 
-    is_customer_only = user.id == item.customer_id and user.role != "admin"
+    is_customer_only = user.id == item.customer_id and user.role != "admin" and not is_partner_owner and user.id != item.host_id
     if is_customer_only and payload.status != "cancelled":
         raise HTTPException(status_code=403, detail="Only the host or admin can confirm or complete an inspection")
 
@@ -217,17 +370,25 @@ def update_inspection(
             detail="Hosts must use /cancel-or-noshow to cancel or log a no-show",
         )
 
-    allowed_transitions = {
-        "requested": {"confirmed", "cancelled"},
-        "confirmed": {"completed", "cancelled"},
-    }
-    if payload.status not in allowed_transitions.get(item.status, set()):
+    if payload.status in {"accepted", "confirmed"}:
+        accept_inspection_booking(session, item=item, actor=user, notes=payload.notes)
+        session.commit()
+        session.refresh(item)
+        return hydrate_inspections(session, [item])[0]
+
+    if payload.status == "completed" and item.status not in CONFIRMED_VIEWING_STATUSES:
         raise HTTPException(
             status_code=400,
-            detail=f"Cannot transition inspection from '{item.status}' to '{payload.status}'",
+            detail=f"Cannot transition inspection from '{item.status}' to 'completed'",
+        )
+    if payload.status == "cancelled" and item.status not in CANCELLABLE_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Cannot transition inspection from '{item.status}' to 'cancelled'",
         )
 
     item.status = payload.status
+    item.updated_at = utc_now()
     if payload.notes is not None:
         item.notes = payload.notes.strip()
 
@@ -304,9 +465,15 @@ def cancel_or_mark_noshow(
     item = session.get(Inspection, inspection_id)
     if not item:
         raise HTTPException(status_code=404, detail="Inspection not found")
+    if sync_inspection_expiration(session, item):
+        session.commit()
+        raise HTTPException(
+            status_code=400,
+            detail="Cannot cancel or mark no-show for an expired booking.",
+        )
     if user.role != "admin" and user.id not in {item.customer_id, item.host_id}:
         raise HTTPException(status_code=403, detail="Not authorized to update this inspection")
-    if item.status not in {"requested", "confirmed"}:
+    if item.status not in CANCELLABLE_STATUSES:
         raise HTTPException(
             status_code=400,
             detail=f"Cannot cancel or mark no-show for inspection in '{item.status}' status",
@@ -321,8 +488,8 @@ def cancel_or_mark_noshow(
     notice_minutes = int((sched_naive - now).total_seconds() // 60)
 
     if payload.is_no_show and user.id == item.customer_id and user.role != "admin":
-        if item.status != "confirmed":
-            raise HTTPException(status_code=400, detail="Only confirmed viewings can be reported as a no-show")
+        if item.status not in CONFIRMED_VIEWING_STATUSES:
+            raise HTTPException(status_code=400, detail="Only confirmed or paid viewings can be reported as a no-show")
         if sched_naive > now:
             raise HTTPException(status_code=400, detail="You can only report a no-show after the scheduled viewing time")
 
@@ -348,6 +515,7 @@ def cancel_or_mark_noshow(
     item.cancellation_reason = reason
     item.notice_minutes = notice_minutes
     item.is_no_show = payload.is_no_show
+    item.updated_at = now
 
     if is_agent_fault:
         item.priority_rebook_eligible = True

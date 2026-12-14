@@ -25,6 +25,7 @@ class PropertyCreate(SQLModel):
     legal_fee_ngn: int = 0
     caution_fee_ngn: int = 0
     service_charge_ngn: int = 0
+    inspection_fee_ngn: int = Field(default=0, ge=0)
     state: str
     city: str = ""
     area: str = ""
@@ -61,6 +62,7 @@ class PropertyUpdate(SQLModel):
     legal_fee_ngn: Optional[int] = Field(default=None, ge=0)
     caution_fee_ngn: Optional[int] = Field(default=None, ge=0)
     service_charge_ngn: Optional[int] = Field(default=None, ge=0)
+    inspection_fee_ngn: Optional[int] = Field(default=None, ge=0)
     state: Optional[str] = None
     city: Optional[str] = None
     area: Optional[str] = None
@@ -128,6 +130,7 @@ class PropertyRead(SQLModel):
     legal_fee_ngn: int
     caution_fee_ngn: int
     service_charge_ngn: int
+    inspection_fee_ngn: int = 0
     total_initial_ngn: int
     state: str
     city: str

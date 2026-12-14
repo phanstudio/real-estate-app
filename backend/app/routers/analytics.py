@@ -12,6 +12,7 @@ from ..database import get_session
 from ..models.deal import Inspection, Offer, Transaction
 from ..models.kyc import AdvertiserKycSubmission
 from ..models.ops import OpsReviewCase
+from ..models.payment import Payment
 from ..models.property import Property
 from ..models.user import User
 from ..rbac import require_permission
@@ -77,6 +78,9 @@ def get_admin_analytics(
     ops_open = session.exec(
         select(func.count(OpsReviewCase.id)).where(OpsReviewCase.status == "open")
     ).one()
+    payments_flagged = session.exec(
+        select(func.count(Payment.id)).where(Payment.reconciliation_status == "flagged")
+    ).one()
 
     # Trailing 12-month activity: listings created vs. published, and closed ledger volume.
     buckets = _month_buckets(now)
@@ -128,7 +132,8 @@ def get_admin_analytics(
             for k, v in sorted(type_rows, key=lambda pair: -int(pair[1]))
         ],
         "kyc_pending_count": int(kyc_pending or 0),
-        "ops_open_count": int(ops_open or 0),
+        "ops_open_count": int(ops_open or 0) + int(payments_flagged or 0),
+        "payments_flagged_reconciliation": int(payments_flagged or 0),
         "monthly_series": [
             {"label": MONTH_LABELS[m - 1], "year": y, "month": m, **series[(y, m)]}
             for (y, m) in buckets
@@ -189,7 +194,17 @@ def get_studio_analytics(
             1 for o in offers if o.status in {"submitted", "accepted", "payment_pending_verification"}
         ),
         "upcoming_inspections_count": sum(
-            1 for i in inspections if i.status in {"requested", "confirmed"}
+            1
+            for i in inspections
+            if i.status
+            in {
+                "pending_advertiser",
+                "requested",
+                "awaiting_payment",
+                "payment_failed",
+                "paid",
+                "confirmed",
+            }
         ),
     }
 

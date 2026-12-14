@@ -10,6 +10,7 @@ export interface PropertyTiny {
   city: string;
   area: string;
   price_ngn: number;
+  inspection_fee_ngn?: number;
   status: string;
   cover_image?: string | null;
   cover_thumbnail?: string | null;
@@ -78,12 +79,65 @@ export interface Transaction {
 
 export type InspectionMode = "in_person" | "video_call";
 export type InspectionStatus =
-  | "requested"
-  | "confirmed"
+  | "pending_advertiser"
+  | "expired"
+  | "declined"
+  | "awaiting_payment"
+  | "payment_failed"
+  | "paid"
   | "completed"
   | "cancelled"
+  | "requested"
+  | "confirmed"
   | "no_show"
   | "rebooked";
+
+export type PaymentStatus =
+  | "initialized"
+  | "succeeded"
+  | "failed"
+  | "abandoned"
+  | "paid_late"
+  | "refunded";
+
+export type ReconciliationStatus =
+  | "none"
+  | "flagged"
+  | "resolved_refunded"
+  | "resolved_honored"
+  | "resolved_dismissed";
+
+export interface PaymentSummary {
+  id: string;
+  provider: string;
+  purpose: string;
+  reference: string;
+  provider_transaction_id?: string | null;
+  amount_ngn: number;
+  currency: string;
+  status: PaymentStatus;
+  channel?: string | null;
+  gateway_response: string;
+  authorization_url?: string | null;
+  verified_at?: string | null;
+  paid_at?: string | null;
+  reconciliation_status: ReconciliationStatus;
+  reconciliation_reason: string;
+  reconciled_at?: string | null;
+  reconciliation_notes: string;
+  created_at: string;
+}
+
+export interface ReconciliationPayment extends PaymentSummary {
+  booking_id?: string | null;
+  property_id?: string | null;
+  payer_id: string;
+  property?: PropertyTiny | null;
+  payer?: UserSummary | null;
+  booking_status?: string | null;
+  booking_scheduled_at?: string | null;
+  booking_payment_deadline?: string | null;
+}
 
 export interface PrioritySlotOption {
   host_id: string;
@@ -102,6 +156,22 @@ export interface Inspection {
   mode: InspectionMode;
   status: InspectionStatus;
   notes: string;
+  response_deadline?: string | null;
+  accepted_at?: string | null;
+  payment_deadline?: string | null;
+  paid_at?: string | null;
+  expired_at?: string | null;
+  expired_reason?: string | null;
+  declined_at?: string | null;
+  decline_reason?: string;
+  inspection_fee_ngn: number;
+  platform_fee_ngn: number;
+  total_fee_ngn: number;
+  fee_currency: string;
+  fee_snapshot_json?: Record<string, unknown>;
+  payment_id?: string | null;
+  payment_reference?: string | null;
+  needs_reconciliation?: boolean;
   cancelled_by_role?: string | null;
   cancellation_reason?: string;
   notice_minutes?: number | null;
@@ -110,7 +180,9 @@ export interface Inspection {
   priority_rebook_of_id?: string | null;
   follow_up_prompted?: boolean;
   created_at: string;
+  updated_at?: string;
   property?: PropertyTiny | null;
   customer?: UserSummary | null;
   host?: UserSummary | null;
+  payment?: PaymentSummary | null;
 }

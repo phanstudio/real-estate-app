@@ -166,6 +166,28 @@ export function PropertyPricingSection({ form, onUpdate }: PropertySectionProps)
                 className="w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm placeholder:text-ink-faint"
               />
             </label>
+
+            <label className="block space-y-1 sm:col-span-2">
+              <span className="text-[11px] font-medium uppercase text-ink-muted">
+                Inspection / Viewing Fee (₦)
+              </span>
+              <input
+                type="number"
+                min={0}
+                value={(form.inspection_fee_ngn ?? 0) === 0 ? "" : form.inspection_fee_ngn}
+                placeholder="0 (Free viewing)"
+                onChange={(e) =>
+                  onUpdate({
+                    inspection_fee_ngn:
+                      e.target.value === "" ? 0 : Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full rounded-xl border border-line bg-white px-3 py-2 font-mono text-sm placeholder:text-ink-faint"
+              />
+              <span className="block text-[11px] text-ink-faint">
+                Leave blank or 0 for free viewings. Paid viewings trigger Paystack checkout after you accept the slot.
+              </span>
+            </label>
           </div>
         </div>
 

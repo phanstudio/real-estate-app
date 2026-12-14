@@ -5,6 +5,7 @@ import {
   Bell,
   Building2,
   Calendar,
+  CreditCard,
   HandCoins,
   Heart,
   ReceiptText,
@@ -59,6 +60,7 @@ export function CustomerPortalPage() {
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
   const [toast, setToast] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
+  const [payingInspId, setPayingInspId] = useState<string | null>(null);
 
   const load = useCallback(() => {
     offersApi.list().then(setOffers).catch(() => {});
@@ -73,6 +75,42 @@ export function CustomerPortalPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    const payRef = searchParams.get("reference") || searchParams.get("trxref");
+    if (!payRef) return;
+    let active = true;
+    inspectionsApi
+      .verifyPayment(payRef)
+      .then((res) => {
+        if (!active) return;
+        if (res.reconciliation_status === "flagged" || res.status === "paid_late") {
+          setToast(
+            `Payment ${res.reference} was recorded after the booking deadline and flagged for Ops reconciliation.`,
+          );
+        } else {
+          setToast(`Viewing payment (${res.reference}) confirmed!`);
+        }
+        load();
+      })
+      .catch((err) => {
+        if (!active) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : "Could not verify Paystack payment.",
+        );
+        load();
+      })
+      .finally(() => {
+        if (!active) return;
+        const next = new URLSearchParams(searchParams);
+        next.delete("reference");
+        next.delete("trxref");
+        setSearchParams(next, { replace: true });
+      });
+    return () => {
+      active = false;
+    };
+  }, [searchParams, setSearchParams, load]);
 
   useEffect(() => {
     const deepRebookId = searchParams.get("priority_rebook");
@@ -96,7 +134,13 @@ export function CustomerPortalPage() {
       o.status === "payment_pending_verification",
   ).length;
   const upcomingInspectionsCount = inspections.filter(
-    (i) => i.status === "requested" || i.status === "confirmed",
+    (i) =>
+      i.status === "pending_advertiser" ||
+      i.status === "requested" ||
+      i.status === "awaiting_payment" ||
+      i.status === "payment_failed" ||
+      i.status === "paid" ||
+      i.status === "confirmed",
   ).length;
 
   return (
@@ -399,7 +443,19 @@ export function CustomerPortalPage() {
               </div>
             ) : (
               <>
-                {inspections.slice(0, sectionLimits.inspections).map((i) => (
+                {inspections.slice(0, sectionLimits.inspections).map((i) => {
+                const isCancellable =
+                  i.status === "pending_advertiser" ||
+                  i.status === "requested" ||
+                  i.status === "awaiting_payment" ||
+                  i.status === "payment_failed" ||
+                  i.status === "paid" ||
+                  i.status === "confirmed";
+                const isConfirmedViewing = i.status === "paid" || i.status === "confirmed";
+                const canPay =
+                  (i.status === "awaiting_payment" || i.status === "payment_failed") &&
+                  i.total_fee_ngn > 0;
+                return (
                 <div key={i.id} className="space-y-2 rounded-2xl border border-line bg-white/85 p-4">
                   <div className="flex items-center justify-between gap-2">
                     <StatusPill status={i.status} />
@@ -409,6 +465,107 @@ export function CustomerPortalPage() {
                   </div>
                   <p className="font-medium text-ink">{i.property?.title}</p>
                   <p className="text-xs text-ink-muted">Host: {i.host?.name}</p>
+
+                  {i.total_fee_ngn > 0 && (
+                    <p className="text-xs font-mono text-ink-muted">
+                      Fee snapshot: <strong className="text-ink">{formatNaira(i.total_fee_ngn)}</strong>
+                      {i.payment_reference ? ` · Ref: ${i.payment_reference}` : ""}
+                    </p>
+                  )}
+
+                  {(i.status === "pending_advertiser" || i.status === "requested") &&
+                    i.response_deadline && (
+                      <p className="text-[11px] text-amber-800">
+                        Advertiser response deadline: {formatDateTime(i.response_deadline)}
+                      </p>
+                    )}
+
+                  {canPay && i.payment_deadline && (
+                    <p className="text-[11px] font-medium text-indigo-800">
+                      Pay before {formatDateTime(i.payment_deadline)} to keep your slot.
+                    </p>
+                  )}
+
+                  {i.status === "expired" && (
+                    <div className="rounded-xl bg-stone/70 px-3 py-2 text-xs text-ink-muted">
+                      {i.expired_reason === "payment_timeout"
+                        ? "Payment deadline elapsed before checkout completed."
+                        : "Advertiser did not respond within 24 hours."}
+                      {i.property?.slug && (
+                        <>
+                          {" "}
+                          <Link
+                            to={`/properties/${i.property.slug}`}
+                            className="font-medium text-ink underline"
+                          >
+                            Request another time
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {i.status === "declined" && (
+                    <div className="rounded-xl bg-red-50/70 px-3 py-2 text-xs text-red-900">
+                      {i.decline_reason
+                        ? `Declined: ${i.decline_reason}`
+                        : "The advertiser could not accommodate this slot."}
+                      {i.property?.slug && (
+                        <>
+                          {" "}
+                          <Link
+                            to={`/properties/${i.property.slug}`}
+                            className="font-medium underline"
+                          >
+                            Pick another time
+                          </Link>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {i.needs_reconciliation && (
+                    <div className="rounded-xl border border-orange-200 bg-orange-50 px-3 py-2 text-xs text-orange-900">
+                      Late payment recorded ({i.payment_reference ?? "Paystack"}) and flagged for Ops reconciliation or refund.
+                    </div>
+                  )}
+
+                  {canPay && (
+                    <button
+                      type="button"
+                      disabled={payingInspId === i.id}
+                      onClick={async () => {
+                        setErrorMsg("");
+                        setPayingInspId(i.id);
+                        try {
+                          const init = await inspectionsApi.initializePayment(
+                            i.id,
+                            `${window.location.origin}/account`,
+                          );
+                          if (init.authorization_url) {
+                            window.location.href = init.authorization_url;
+                          } else {
+                            setErrorMsg("Paystack did not return a checkout URL.");
+                          }
+                        } catch (err) {
+                          setErrorMsg(
+                            err instanceof Error ? err.message : "Could not initialize payment",
+                          );
+                          load();
+                        } finally {
+                          setPayingInspId(null);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-ink px-3.5 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+                    >
+                      <CreditCard size={13} />
+                      {payingInspId === i.id
+                        ? "Redirecting..."
+                        : i.status === "payment_failed"
+                          ? `Retry Payment (${formatNaira(i.total_fee_ngn)})`
+                          : `Pay ${formatNaira(i.total_fee_ngn)} via Paystack`}
+                    </button>
+                  )}
 
                   {i.priority_rebook_eligible && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -429,7 +586,7 @@ export function CustomerPortalPage() {
                     </div>
                   )}
 
-                  {(i.status === "requested" || i.status === "confirmed") && (
+                  {isCancellable && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
                       <button
                         type="button"
@@ -449,7 +606,7 @@ export function CustomerPortalPage() {
                       >
                         Cancel Viewing
                       </button>
-                      {i.status === "confirmed" &&
+                      {isConfirmedViewing &&
                         new Date(i.scheduled_at).getTime() < Date.now() && (
                           <button
                             type="button"
@@ -480,7 +637,8 @@ export function CustomerPortalPage() {
                     </div>
                   )}
                 </div>
-              ))}
+                );
+              })}
                 {inspections.length > sectionLimits.inspections && (
                   <button
                     type="button"

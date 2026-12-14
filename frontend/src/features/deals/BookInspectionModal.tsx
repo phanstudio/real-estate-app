@@ -5,7 +5,7 @@ import { Combobox, Modal, type ComboboxOption } from "../../components/ui";
 import { useFormDraft } from "../../hooks/useFormDraft";
 import { inspectionsApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import { formatDateTime } from "../../lib/format";
+import { formatDateTime, formatNaira } from "../../lib/format";
 import type { InspectionMode, PropertyDetail } from "../../types";
 
 const MODE_OPTIONS: ComboboxOption[] = [
@@ -87,6 +87,8 @@ export function BookInspectionModal({
   const [submittedDetails, setSubmittedDetails] = useState<{
     dateTime: string;
     mode: InspectionMode;
+    responseDeadline?: string | null;
+    totalFeeNgn?: number;
   } | null>(null);
 
   function handleClose() {
@@ -110,14 +112,19 @@ export function BookInspectionModal({
     setSubmitting(true);
     try {
       const chosenIso = parsed.toISOString();
-      await inspectionsApi.book({
+      const created = await inspectionsApi.book({
         property_id: property.id,
         scheduled_at: chosenIso,
         mode,
         notes,
       });
       clearDraft();
-      setSubmittedDetails({ dateTime: chosenIso, mode });
+      setSubmittedDetails({
+        dateTime: chosenIso,
+        mode,
+        responseDeadline: created.response_deadline,
+        totalFeeNgn: created.total_fee_ngn,
+      });
       onSuccess();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not book inspection");
@@ -143,7 +150,13 @@ export function BookInspectionModal({
                   Requested for {formatDateTime(submittedDetails.dateTime)}
                 </p>
                 <p className="mt-1 text-xs text-emerald-900/80">
-                  Mode: {submittedDetails.mode === "in_person" ? "In-person physical viewing" : "Live video walkthrough"}. Your representative will confirm shortly.
+                  Mode: {submittedDetails.mode === "in_person" ? "In-person physical viewing" : "Live video walkthrough"}.
+                  {submittedDetails.responseDeadline
+                    ? ` Advertiser has until ${formatDateTime(submittedDetails.responseDeadline)} to respond.`
+                    : " Your representative will confirm shortly."}
+                  {(submittedDetails.totalFeeNgn ?? 0) > 0
+                    ? ` Once accepted, you will complete a ${formatNaira(submittedDetails.totalFeeNgn ?? 0)} Paystack payment before the payment deadline.`
+                    : ""}
                 </p>
               </div>
             </div>
@@ -236,7 +249,10 @@ export function BookInspectionModal({
           </label>
 
           <p className="rounded-xl bg-stone/70 px-3 py-2 text-[11px] text-ink-muted">
-            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "JajaRent Partner"}</strong>. No viewing fee is charged through JajaRent.
+            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "JajaRent Partner"}</strong>.{" "}
+            {(property.inspection_fee_ngn ?? 0) > 0
+              ? `Viewing fee snapshot: ${formatNaira(property.inspection_fee_ngn ?? 0)} (charged via Paystack only after advertiser accepts within 24h).`
+              : "Free viewing — advertiser has 24 hours to accept your requested slot."}
           </p>
 
           {error && <p className="text-xs text-danger">{error}</p>}

@@ -19,6 +19,8 @@ export function StudioDealsPage() {
   const [noShowParty, setNoShowParty] = useState<"host" | "customer">("customer");
   const [disputingReview, setDisputingReview] = useState<ReviewItem | null>(null);
   const [disputeReason, setDisputeReason] = useState("");
+  const [decliningInsp, setDecliningInsp] = useState<Inspection | null>(null);
+  const [declineReason, setDeclineReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [sectionLimits, setSectionLimits] = useState({ offers: 5, inspections: 5, reviews: 5 });
@@ -139,40 +141,82 @@ export function StudioDealsPage() {
             <p className="text-xs text-ink-muted">No inspections scheduled.</p>
           ) : (
             <>
-              {inspections.slice(0, sectionLimits.inspections).map((insp) => (
+              {inspections.slice(0, sectionLimits.inspections).map((insp) => {
+                const isPendingResponse =
+                  insp.status === "pending_advertiser" || insp.status === "requested";
+                const isAwaitingPayment =
+                  insp.status === "awaiting_payment" || insp.status === "payment_failed";
+                const isConfirmedViewing =
+                  insp.status === "paid" || insp.status === "confirmed";
+                const isActive = isPendingResponse || isAwaitingPayment || isConfirmedViewing;
+                return (
               <div
                 key={insp.id}
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white/80 p-4 sm:flex-row sm:items-center"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={insp.status} />
                     <span className="font-mono text-xs text-ink">{formatDateTime(insp.scheduled_at)}</span>
+                    {insp.total_fee_ngn > 0 && (
+                      <span className="rounded-md bg-stone px-2 py-0.5 font-mono text-[11px] font-medium text-ink">
+                        Fee: {formatNaira(insp.total_fee_ngn)}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-sm font-medium text-ink">{insp.property?.title}</p>
                   <p className="text-xs text-ink-muted">
                     Visitor: {insp.customer?.name} · Mode: {insp.mode.replace("_", " ")}
                   </p>
-                </div>
-                <div className="flex gap-2">
-                  {insp.status === "requested" && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setError("");
-                        try {
-                          await inspectionsApi.update(insp.id, { status: "confirmed" });
-                          load();
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Could not confirm slot");
-                        }
-                      }}
-                      className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-white"
-                    >
-                      Confirm Slot
-                    </button>
+                  {isPendingResponse && insp.response_deadline && (
+                    <p className="mt-0.5 text-[11px] text-amber-800">
+                      Respond by {formatDateTime(insp.response_deadline)}
+                    </p>
                   )}
-                  {insp.status === "confirmed" && (
+                  {isAwaitingPayment && insp.payment_deadline && (
+                    <p className="mt-0.5 text-[11px] text-indigo-800">
+                      Waiting for renter payment ({formatNaira(insp.total_fee_ngn)}) by{" "}
+                      {formatDateTime(insp.payment_deadline)}
+                    </p>
+                  )}
+                  {insp.needs_reconciliation && (
+                    <p className="mt-0.5 text-[11px] font-medium text-orange-800">
+                      Late payment flagged for Ops reconciliation ({insp.payment_reference})
+                    </p>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {isPendingResponse && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError("");
+                          try {
+                            await inspectionsApi.accept(insp.id);
+                            load();
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Could not accept slot");
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-ink px-3.5 py-1.5 text-xs font-medium text-white"
+                      >
+                        <Check size={12} /> Accept Slot
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDecliningInsp(insp);
+                          setDeclineReason("");
+                          setError("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs text-danger hover:bg-red-50"
+                      >
+                        <X size={12} /> Decline
+                      </button>
+                    </>
+                  )}
+                  {isConfirmedViewing && (
                     <button
                       type="button"
                       onClick={async () => {
@@ -189,7 +233,7 @@ export function StudioDealsPage() {
                       Mark Completed
                     </button>
                   )}
-                  {(insp.status === "requested" || insp.status === "confirmed") && (
+                  {isActive && (
                     <button
                       type="button"
                       onClick={() => {
@@ -206,7 +250,8 @@ export function StudioDealsPage() {
                   )}
                 </div>
               </div>
-            ))}
+                );
+              })}
               {inspections.length > sectionLimits.inspections && (
                 <button
                   type="button"
@@ -374,6 +419,57 @@ export function StudioDealsPage() {
               className="rounded-xl bg-danger px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
             >
               {submitting ? "Saving..." : "Confirm Update"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(decliningInsp)}
+        onClose={() => !submitting && setDecliningInsp(null)}
+        title="Decline Viewing Request"
+        subtitle="The renter will be notified so they can request another slot."
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!decliningInsp || submitting) return;
+            setSubmitting(true);
+            setError("");
+            try {
+              await inspectionsApi.decline(decliningInsp.id, declineReason.trim());
+              setDecliningInsp(null);
+              load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not decline request");
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <textarea
+            rows={3}
+            value={declineReason}
+            onChange={(e) => setDeclineReason(e.target.value)}
+            placeholder="Optional reason or suggested time..."
+            className="w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink"
+          />
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setDecliningInsp(null)}
+              className="rounded-xl border border-line px-4 py-2 text-xs text-ink-muted"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-danger px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+            >
+              {submitting ? "Declining..." : "Decline Request"}
             </button>
           </div>
         </form>

@@ -6,6 +6,7 @@ from .kyc import AdvertiserKycSubmission
 from .location import GeocodeCache, Location
 from .notification import Notification, NotificationDeliveryLog, PushDeviceToken
 from .ops import AgentCancellationLog, OpsReviewCase, OpsSettings
+from .payment import Payment, PaystackWebhookEvent
 from .property import Property, PropertyReviewLog
 from .review import Review, ReviewDispute, ReviewPromptState
 from .user import User, UserSession
@@ -20,6 +21,8 @@ __all__ = [
     "Offer",
     "Transaction",
     "Inspection",
+    "Payment",
+    "PaystackWebhookEvent",
     "InquiryThread",
     "InquiryMessage",
     "SavedProperty",

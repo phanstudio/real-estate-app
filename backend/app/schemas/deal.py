@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Literal, Optional
+from typing import Any, Dict, Literal, Optional
 
 from pydantic import field_serializer
 from sqlmodel import Field, SQLModel
@@ -18,6 +18,7 @@ class PropertyTiny(SQLModel):
     city: str
     area: str
     price_ngn: int
+    inspection_fee_ngn: int = 0
     status: str
     cover_image: Optional[str] = None
     cover_thumbnail: Optional[str] = None
@@ -128,8 +129,79 @@ class InspectionCreate(SQLModel):
 
 
 class InspectionUpdate(SQLModel):
-    status: Literal["confirmed", "completed", "cancelled"]
+    status: Literal["accepted", "confirmed", "completed", "cancelled"]
     notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class InspectionAcceptRequest(SQLModel):
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+
+class InspectionDeclineRequest(SQLModel):
+    reason: str = Field(default="", max_length=1000)
+
+
+class BookingPaymentInitRequest(SQLModel):
+    callback_url: Optional[str] = Field(default=None, max_length=1000)
+
+
+class BookingPaymentInitResponse(SQLModel):
+    booking_id: str
+    payment_id: str
+    reference: str
+    amount_ngn: int
+    currency: str = "NGN"
+    authorization_url: str
+    payment_deadline: Optional[datetime] = None
+
+    @field_serializer("payment_deadline")
+    def _ser_dl(self, dt: Optional[datetime]) -> Optional[str]:
+        return format_utc_iso(dt)
+
+
+class PaymentSummaryRead(SQLModel):
+    id: str
+    provider: str
+    purpose: str
+    reference: str
+    provider_transaction_id: Optional[str] = None
+    amount_ngn: int
+    currency: str
+    status: str
+    channel: Optional[str] = None
+    gateway_response: str = ""
+    authorization_url: Optional[str] = None
+    verified_at: Optional[datetime] = None
+    paid_at: Optional[datetime] = None
+    reconciliation_status: str = "none"
+    reconciliation_reason: str = ""
+    reconciled_at: Optional[datetime] = None
+    reconciliation_notes: str = ""
+    created_at: datetime
+
+    @field_serializer("verified_at", "paid_at", "reconciled_at", "created_at")
+    def _ser_dt(self, dt: Optional[datetime]) -> Optional[str]:
+        return format_utc_iso(dt)
+
+
+class ReconciliationPaymentRead(PaymentSummaryRead):
+    booking_id: Optional[str] = None
+    property_id: Optional[str] = None
+    payer_id: str
+    property: Optional[PropertyTiny] = None
+    payer: Optional[UserSummary] = None
+    booking_status: Optional[str] = None
+    booking_scheduled_at: Optional[datetime] = None
+    booking_payment_deadline: Optional[datetime] = None
+
+    @field_serializer("booking_scheduled_at", "booking_payment_deadline")
+    def _ser_bk_dt(self, dt: Optional[datetime]) -> Optional[str]:
+        return format_utc_iso(dt)
+
+
+class ReconcilePaymentRequest(SQLModel):
+    action: Literal["refund_marked", "honor_booking", "dismiss"]
+    notes: str = Field(default="", max_length=1000)
 
 
 class InspectionCancelOrNoShowRequest(SQLModel):
@@ -166,6 +238,22 @@ class InspectionRead(SQLModel):
     mode: str
     status: str
     notes: str
+    response_deadline: Optional[datetime] = None
+    accepted_at: Optional[datetime] = None
+    payment_deadline: Optional[datetime] = None
+    paid_at: Optional[datetime] = None
+    expired_at: Optional[datetime] = None
+    expired_reason: Optional[str] = None
+    declined_at: Optional[datetime] = None
+    decline_reason: str = ""
+    inspection_fee_ngn: int = 0
+    platform_fee_ngn: int = 0
+    total_fee_ngn: int = 0
+    fee_currency: str = "NGN"
+    fee_snapshot_json: Dict[str, Any] = {}
+    payment_id: Optional[str] = None
+    payment_reference: Optional[str] = None
+    needs_reconciliation: bool = False
     cancelled_by_role: Optional[str] = None
     cancellation_reason: str = ""
     notice_minutes: Optional[int] = None
@@ -174,10 +262,22 @@ class InspectionRead(SQLModel):
     priority_rebook_of_id: Optional[str] = None
     follow_up_prompted: bool = False
     created_at: datetime
+    updated_at: datetime
     property: Optional[PropertyTiny] = None
     customer: Optional[UserSummary] = None
     host: Optional[UserSummary] = None
+    payment: Optional[PaymentSummaryRead] = None
 
-    @field_serializer("scheduled_at", "created_at")
-    def _ser_dt(self, dt: datetime) -> Optional[str]:
+    @field_serializer(
+        "scheduled_at",
+        "response_deadline",
+        "accepted_at",
+        "payment_deadline",
+        "paid_at",
+        "expired_at",
+        "declined_at",
+        "created_at",
+        "updated_at",
+    )
+    def _ser_dt(self, dt: Optional[datetime]) -> Optional[str]:
         return format_utc_iso(dt)

@@ -4,10 +4,17 @@ from sqlmodel import Session, select
 
 from ..models.customer_features import SavedProperty
 from ..models.deal import Inspection, Offer, Transaction
+from ..models.payment import Payment
 from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
 from ..schemas.auth import UserPublicProfile, UserSummary
-from ..schemas.deal import InspectionRead, OfferRead, PropertyTiny, TransactionRead
+from ..schemas.deal import (
+    InspectionRead,
+    OfferRead,
+    PaymentSummaryRead,
+    PropertyTiny,
+    TransactionRead,
+)
 from ..schemas.property import PropertyDetailRead, PropertyPhoto, PropertyRead, PropertyReviewLogRead
 from .nigeria_locations import AREA_COORDINATES
 
@@ -92,6 +99,7 @@ def to_property_tiny(prop: Optional[Property]) -> Optional[PropertyTiny]:
         city=prop.city,
         area=prop.area,
         price_ngn=prop.price_ngn,
+        inspection_fee_ngn=getattr(prop, "inspection_fee_ngn", 0) or 0,
         status=prop.status,
         cover_image=cover_image,
         cover_thumbnail=cover_thumbnail,
@@ -147,6 +155,7 @@ def build_property_read(
         legal_fee_ngn=prop.legal_fee_ngn,
         caution_fee_ngn=prop.caution_fee_ngn,
         service_charge_ngn=prop.service_charge_ngn,
+        inspection_fee_ngn=getattr(prop, "inspection_fee_ngn", 0) or 0,
         total_initial_ngn=total_initial,
         state=prop.state,
         city=prop.city,
@@ -336,8 +345,42 @@ def hydrate_transactions(session: Session, txns: list[Transaction]) -> list[Tran
     ]
 
 
+def load_payments_map(session: Session, payment_ids: Iterable[Optional[str]]) -> Dict[str, Payment]:
+    ids = {pid for pid in payment_ids if pid}
+    if not ids:
+        return {}
+    rows = session.exec(select(Payment).where(Payment.id.in_(ids))).all()
+    return {p.id: p for p in rows}
+
+
+def to_payment_summary(payment: Optional[Payment]) -> Optional[PaymentSummaryRead]:
+    if not payment:
+        return None
+    return PaymentSummaryRead(
+        id=payment.id,
+        provider=payment.provider,
+        purpose=payment.purpose,
+        reference=payment.reference,
+        provider_transaction_id=payment.provider_transaction_id,
+        amount_ngn=payment.amount_ngn,
+        currency=payment.currency,
+        status=payment.status,
+        channel=payment.channel,
+        gateway_response=payment.gateway_response,
+        authorization_url=payment.authorization_url,
+        verified_at=payment.verified_at,
+        paid_at=payment.paid_at,
+        reconciliation_status=payment.reconciliation_status,
+        reconciliation_reason=payment.reconciliation_reason,
+        reconciled_at=payment.reconciled_at,
+        reconciliation_notes=payment.reconciliation_notes,
+        created_at=payment.created_at,
+    )
+
+
 def hydrate_inspections(session: Session, items: list[Inspection]) -> list[InspectionRead]:
     props = load_properties_map(session, (i.property_id for i in items))
+    payments = load_payments_map(session, (i.payment_id for i in items))
     uid_set = set()
     for i in items:
         uid_set.update([i.customer_id, i.host_id])
@@ -352,6 +395,22 @@ def hydrate_inspections(session: Session, items: list[Inspection]) -> list[Inspe
             mode=i.mode,
             status=i.status,
             notes=i.notes,
+            response_deadline=i.response_deadline,
+            accepted_at=i.accepted_at,
+            payment_deadline=i.payment_deadline,
+            paid_at=i.paid_at,
+            expired_at=i.expired_at,
+            expired_reason=i.expired_reason,
+            declined_at=i.declined_at,
+            decline_reason=i.decline_reason or "",
+            inspection_fee_ngn=i.inspection_fee_ngn,
+            platform_fee_ngn=i.platform_fee_ngn,
+            total_fee_ngn=i.total_fee_ngn,
+            fee_currency=i.fee_currency or "NGN",
+            fee_snapshot_json=i.fee_snapshot_json or {},
+            payment_id=i.payment_id,
+            payment_reference=i.payment_reference,
+            needs_reconciliation=bool(i.needs_reconciliation),
             cancelled_by_role=i.cancelled_by_role,
             cancellation_reason=i.cancellation_reason,
             notice_minutes=i.notice_minutes,
@@ -360,9 +419,11 @@ def hydrate_inspections(session: Session, items: list[Inspection]) -> list[Inspe
             priority_rebook_of_id=i.priority_rebook_of_id,
             follow_up_prompted=i.follow_up_prompted,
             created_at=i.created_at,
+            updated_at=i.updated_at or i.created_at,
             property=to_property_tiny(props.get(i.property_id)),
             customer=to_user_summary(users.get(i.customer_id)),
             host=to_user_summary(users.get(i.host_id)),
+            payment=to_payment_summary(payments.get(i.payment_id) if i.payment_id else None),
         )
         for i in items
     ]

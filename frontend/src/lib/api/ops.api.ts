@@ -6,6 +6,9 @@ export interface OpsSettings {
   cancellation_window_days: number;
   low_rating_threshold: number;
   low_rating_min_reviews: number;
+  booking_response_window_hours: number;
+  booking_payment_window_hours: number;
+  booking_platform_fee_ngn: number;
   updated_at: string;
 }
 
@@ -61,6 +64,7 @@ export interface OpsQueueCounts {
   reviews_held: number;
   reviews_published: number;
   reviews_removed: number;
+  payments_flagged_reconciliation: number;
 }
 
 export const opsApi = {

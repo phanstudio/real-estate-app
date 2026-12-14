@@ -2,23 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ShieldCheck, Sliders, Star, UserX } from "lucide-react";
 import { Drawer, PageHeader, PaginationBar, SegmentedControl, StatusPill } from "../../components/ui";
-import {
-  opsApi,
-  reviewsApi,
-  usersApi,
-  type AgentOpsRecord,
-  type OpsQueueCounts,
-  type OpsReviewCase,
-  type OpsSettings,
-  type ReviewItem,
-} from "../../lib/api";
-import { cn, formatDateTime } from "../../lib/format";
+import { opsApi, paymentsApi, reviewsApi, usersApi, type AgentOpsRecord, type OpsQueueCounts, type OpsReviewCase, type OpsSettings, type ReviewItem } from "../../lib/api";
+import { cn, formatDateTime, formatNaira } from "../../lib/format";
+import type { ReconciliationPayment } from "../../types";
 
 const PAGE_SIZE = 10;
 
-type Tab = "cases" | "reviews";
+type Tab = "cases" | "reviews" | "reconciliation";
 type CaseFilter = "open" | "resolved" | "all";
 type ReviewFilter = "" | "pending_moderation" | "held" | "published" | "removed";
+type ReconciliationFilter = "flagged" | "resolved" | "all";
 type CaseOutcome = "warning" | "lower_ranking" | "suspend" | "keep_review" | "remove_review" | "dismissed";
 
 const TRIGGER_LABELS: Record<string, string> = {
@@ -53,14 +46,22 @@ const btn = "rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-50";
 
 export function AdminOpsQueuePage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const tab: Tab = searchParams.get("tab") === "reviews" ? "reviews" : "cases";
+  const rawTab = searchParams.get("tab");
+  const tab: Tab =
+    rawTab === "reviews"
+      ? "reviews"
+      : rawTab === "reconciliation"
+        ? "reconciliation"
+        : "cases";
 
   const [counts, setCounts] = useState<OpsQueueCounts | null>(null);
   const [caseFilter, setCaseFilter] = useState<CaseFilter>("open");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("");
+  const [reconFilter, setReconFilter] = useState<ReconciliationFilter>("flagged");
   const [page, setPage] = useState(1);
   const [cases, setCases] = useState<OpsReviewCase[]>([]);
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
+  const [reconPayments, setReconPayments] = useState<ReconciliationPayment[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [settings, setSettings] = useState<OpsSettings | null>(null);
@@ -88,7 +89,13 @@ export function AdminOpsQueuePage() {
               limit: PAGE_SIZE,
               offset,
             })
-          : reviewsApi.listModerationQueue(reviewFilter || undefined, { limit: PAGE_SIZE, offset }),
+          : tab === "reviews"
+            ? reviewsApi.listModerationQueue(reviewFilter || undefined, { limit: PAGE_SIZE, offset })
+            : paymentsApi.listReconciliation({
+                status: reconFilter,
+                limit: PAGE_SIZE,
+                offset,
+              }),
       ]);
       if (id !== requestId.current) return;
       setCounts(nextCounts);
@@ -98,13 +105,14 @@ export function AdminOpsQueuePage() {
         return;
       }
       if (tab === "cases") setCases(rows as OpsReviewCase[]);
-      else setReviews(rows as ReviewItem[]);
+      else if (tab === "reviews") setReviews(rows as ReviewItem[]);
+      else setReconPayments(rows as ReconciliationPayment[]);
     } catch (err) {
       if (id === requestId.current) setError(err instanceof Error ? err.message : "Could not load the Ops queue");
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [tab, caseFilter, reviewFilter, page]);
+  }, [tab, caseFilter, reviewFilter, reconFilter, page]);
 
   useEffect(() => {
     void load();
@@ -125,7 +133,33 @@ export function AdminOpsQueuePage() {
 
   function switchTab(next: Tab) {
     setPage(1);
-    setSearchParams(next === "reviews" ? { tab: "reviews" } : {}, { replace: true });
+    setSearchParams(next === "cases" ? {} : { tab: next }, { replace: true });
+  }
+
+  async function handleReconcile(
+    payment: ReconciliationPayment,
+    action: "refund_marked" | "honor_booking" | "dismiss",
+  ) {
+    setError("");
+    setBusyKey(`recon:${payment.id}`);
+    try {
+      await paymentsApi.reconcile(payment.id, {
+        action,
+        notes: (notes[payment.id] ?? "").trim(),
+      });
+      setToast(
+        action === "refund_marked"
+          ? "Payment marked for refund."
+          : action === "honor_booking"
+            ? "Booking honored and confirmed."
+            : "Reconciliation alert dismissed.",
+      );
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reconcile payment");
+    } finally {
+      setBusyKey(null);
+    }
   }
 
   async function handleResolve(c: OpsReviewCase, outcome: CaseOutcome) {
@@ -213,6 +247,9 @@ export function AdminOpsQueuePage() {
         cancellation_window_days: settingsDraft.cancellation_window_days,
         low_rating_threshold: settingsDraft.low_rating_threshold,
         low_rating_min_reviews: settingsDraft.low_rating_min_reviews,
+        booking_response_window_hours: settingsDraft.booking_response_window_hours,
+        booking_payment_window_hours: settingsDraft.booking_payment_window_hours,
+        booking_platform_fee_ngn: settingsDraft.booking_platform_fee_ngn,
       });
       setSettings(updated);
       setSettingsDraft(null);
@@ -224,9 +261,22 @@ export function AdminOpsQueuePage() {
     }
   }
 
-  const total = tab === "cases" ? caseTotal(counts, caseFilter) : reviewTotal(counts, reviewFilter);
-  const rowsShown = tab === "cases" ? cases.length : reviews.length;
+  const total =
+    tab === "cases"
+      ? caseTotal(counts, caseFilter)
+      : tab === "reviews"
+        ? reviewTotal(counts, reviewFilter)
+        : reconFilter === "flagged"
+          ? (counts?.payments_flagged_reconciliation ?? reconPayments.length)
+          : reconPayments.length;
+  const rowsShown =
+    tab === "cases"
+      ? cases.length
+      : tab === "reviews"
+        ? reviews.length
+        : reconPayments.length;
   const needsActionReviews = reviewTotal(counts, "");
+  const flaggedPaymentsCount = counts?.payments_flagged_reconciliation ?? 0;
 
   const caseFilterOptions = (["open", "resolved", "all"] as const).map((value) => ({
     value,
@@ -283,6 +333,10 @@ export function AdminOpsQueuePage() {
             options={[
               { value: "cases", label: `Agent cases${counts ? ` · ${counts.cases_open}` : ""}` },
               { value: "reviews", label: `Reviews${counts ? ` · ${needsActionReviews}` : ""}` },
+              {
+                value: "reconciliation",
+                label: `Reconciliation${counts ? ` · ${flaggedPaymentsCount}` : ""}`,
+              },
             ]}
             className="self-start"
           />
@@ -297,7 +351,7 @@ export function AdminOpsQueuePage() {
                 }}
                 options={caseFilterOptions}
               />
-            ) : (
+            ) : tab === "reviews" ? (
               <SegmentedControl<ReviewFilter>
                 ariaLabel="Review status"
                 value={reviewFilter}
@@ -306,6 +360,20 @@ export function AdminOpsQueuePage() {
                   setPage(1);
                 }}
                 options={reviewFilterOptions}
+              />
+            ) : (
+              <SegmentedControl<ReconciliationFilter>
+                ariaLabel="Reconciliation status"
+                value={reconFilter}
+                onChange={(v) => {
+                  setReconFilter(v);
+                  setPage(1);
+                }}
+                options={[
+                  { value: "flagged", label: `Flagged${counts ? ` ${flaggedPaymentsCount}` : ""}` },
+                  { value: "resolved", label: "Resolved" },
+                  { value: "all", label: "All" },
+                ]}
               />
             )}
           </div>
@@ -318,9 +386,13 @@ export function AdminOpsQueuePage() {
                 ? caseFilter === "open"
                   ? "No open cases. You're all caught up."
                   : "No cases here."
-                : reviewFilter === ""
-                  ? "No reviews waiting for a decision."
-                  : "No reviews here."}
+                : tab === "reviews"
+                  ? reviewFilter === ""
+                    ? "No reviews waiting for a decision."
+                    : "No reviews here."
+                  : reconFilter === "flagged"
+                    ? "No payments flagged for reconciliation."
+                    : "No reconciliation records here."}
             </p>
           ) : tab === "cases" ? (
             <ul className="grid gap-3 xl:grid-cols-2">
@@ -338,7 +410,7 @@ export function AdminOpsQueuePage() {
                 />
               ))}
             </ul>
-          ) : (
+          ) : tab === "reviews" ? (
             <ul className="grid gap-3 xl:grid-cols-2">
               {reviews.map((rev) => (
                 <ReviewCard
@@ -348,6 +420,19 @@ export function AdminOpsQueuePage() {
                   onNote={(v) => setNotes((prev) => ({ ...prev, [rev.id]: v }))}
                   busy={busyKey === `review:${rev.id}`}
                   onModerate={(d) => void handleModerate(rev.id, d)}
+                />
+              ))}
+            </ul>
+          ) : (
+            <ul className="grid gap-3 xl:grid-cols-2">
+              {reconPayments.map((p) => (
+                <ReconciliationCard
+                  key={p.id}
+                  payment={p}
+                  note={notes[p.id] ?? ""}
+                  onNote={(v) => setNotes((prev) => ({ ...prev, [p.id]: v }))}
+                  busy={busyKey === `recon:${p.id}`}
+                  onReconcile={(action) => void handleReconcile(p, action)}
                 />
               ))}
             </ul>
@@ -473,6 +558,31 @@ export function AdminOpsQueuePage() {
                   min={1}
                   value={settingsDraft.low_rating_min_reviews}
                   onChange={(v) => setSettingsDraft({ ...settingsDraft, low_rating_min_reviews: v })}
+                />
+              </div>
+            </fieldset>
+            <fieldset className="space-y-3">
+              <legend className="text-xs font-semibold text-ink">Booking Deadlines &amp; Platform Fee</legend>
+              <div className="grid grid-cols-3 gap-3">
+                <NumberField
+                  label="Response (hrs)"
+                  min={1}
+                  max={168}
+                  value={settingsDraft.booking_response_window_hours}
+                  onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_response_window_hours: v })}
+                />
+                <NumberField
+                  label="Payment (hrs)"
+                  min={1}
+                  max={168}
+                  value={settingsDraft.booking_payment_window_hours}
+                  onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_payment_window_hours: v })}
+                />
+                <NumberField
+                  label="Platform fee (₦)"
+                  min={0}
+                  value={settingsDraft.booking_platform_fee_ngn}
+                  onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_platform_fee_ngn: v })}
                 />
               </div>
             </fieldset>
@@ -738,6 +848,102 @@ function ReviewCard({
           )}
         </div>
       </div>
+    </li>
+  );
+}
+
+function ReconciliationCard({
+  payment,
+  note,
+  onNote,
+  busy,
+  onReconcile,
+}: {
+  payment: ReconciliationPayment;
+  note: string;
+  onNote: (v: string) => void;
+  busy: boolean;
+  onReconcile: (action: "refund_marked" | "honor_booking" | "dismiss") => void;
+}) {
+  return (
+    <li className="min-w-0 space-y-2.5 rounded-xl border border-line bg-white p-3.5 sm:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-mono text-xs font-semibold text-ink">{payment.reference}</span>
+        <div className="flex items-center gap-1.5">
+          <StatusPill status={payment.status} />
+          <StatusPill status={payment.reconciliation_status} />
+        </div>
+      </div>
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="truncate text-sm font-semibold text-ink">
+          {payment.property?.title ?? payment.purpose.replaceAll("_", " ")}
+        </p>
+        <span className="font-mono text-sm font-semibold text-ink">
+          {formatNaira(payment.amount_ngn)}
+        </span>
+      </div>
+      <p className="text-xs text-ink-muted">
+        Payer: {payment.payer?.name ?? payment.payer_id}
+        {payment.booking_status ? ` · Booking: ${payment.booking_status}` : ""}
+        {payment.paid_at ? ` · Paid: ${formatDateTime(payment.paid_at)}` : ""}
+      </p>
+      {payment.booking_payment_deadline && (
+        <p className="text-[11px] text-ink-faint">
+          Payment deadline was {formatDateTime(payment.booking_payment_deadline)}
+        </p>
+      )}
+      {payment.reconciliation_reason && (
+        <p className="rounded-lg bg-orange-50 px-3 py-2 text-xs text-orange-900">
+          {payment.reconciliation_reason}
+        </p>
+      )}
+      {payment.reconciliation_status === "flagged" ? (
+        <div className="space-y-2 border-t border-line pt-3">
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => onNote(e.target.value)}
+            placeholder="Reconciliation audit note (optional)"
+            aria-label="Reconciliation note"
+            className="input-field w-full"
+          />
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onReconcile("refund_marked")}
+              className={cn(btn, "bg-ink text-white")}
+            >
+              Mark Refunded
+            </button>
+            {payment.booking_id && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => onReconcile("honor_booking")}
+                className={cn(btn, "border border-emerald-300 bg-emerald-50 text-emerald-900")}
+              >
+                Honor Booking
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onReconcile("dismiss")}
+              className={cn(btn, "ml-auto text-ink-muted hover:text-ink")}
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      ) : (
+        <p className="border-t border-line pt-3 text-xs text-ink-muted">
+          <span className="font-medium text-emerald-800">
+            {payment.reconciliation_status.replaceAll("_", " ")}
+          </span>
+          {payment.reconciliation_notes ? ` — ${payment.reconciliation_notes}` : ""}
+        </p>
+      )}
     </li>
   );
 }

@@ -6,6 +6,7 @@ import type {
   OfferStatus,
   PaymentMethod,
   PrioritySlotOption,
+  ReconciliationPayment,
   Transaction,
 } from "../../types";
 import { apiRequest, buildQuery } from "./client";
@@ -101,9 +102,47 @@ export const inspectionsApi = {
     }),
   list: (status?: string) =>
     apiRequest<Inspection[]>(`/api/inspections${buildQuery({ status })}`),
+  get: (id: string) => apiRequest<Inspection>(`/api/inspections/${id}`),
+  accept: (id: string, notes?: string) =>
+    apiRequest<Inspection>(`/api/inspections/${id}/accept`, {
+      method: "POST",
+      body: JSON.stringify(notes ? { notes } : {}),
+    }),
+  decline: (id: string, reason = "") =>
+    apiRequest<Inspection>(`/api/inspections/${id}/decline`, {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    }),
+  initializePayment: (id: string, callback_url?: string) =>
+    apiRequest<{
+      booking_id: string;
+      payment_id: string;
+      reference: string;
+      amount_ngn: number;
+      currency: string;
+      authorization_url: string;
+      payment_deadline?: string | null;
+    }>(`/api/inspections/${id}/pay`, {
+      method: "POST",
+      body: JSON.stringify(callback_url ? { callback_url } : {}),
+    }),
+  verifyPayment: (reference: string) =>
+    apiRequest<{
+      status: string;
+      purpose: string;
+      payment_id?: string;
+      reference: string;
+      amount_ngn?: number;
+      booking_id?: string | null;
+      booking_status?: string | null;
+      reconciliation_status: string;
+      reconciliation_reason?: string;
+      needs_reconciliation?: boolean;
+      already_applied?: boolean;
+    }>(`/api/payments/paystack/verify${buildQuery({ reference })}`),
   update: (
     id: string,
-    payload: { status: "confirmed" | "completed" | "cancelled"; notes?: string },
+    payload: { status: "accepted" | "confirmed" | "completed" | "cancelled"; notes?: string },
   ) =>
     apiRequest<Inspection>(`/api/inspections/${id}`, {
       method: "PATCH",
@@ -124,6 +163,20 @@ export const inspectionsApi = {
     payload: { host_id: string; scheduled_at: string; mode?: InspectionMode; notes?: string },
   ) =>
     apiRequest<Inspection>(`/api/inspections/${id}/priority-rebook`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+};
+
+export const paymentsApi = {
+  listReconciliation: (
+    params: { status?: "flagged" | "resolved" | "all"; limit?: number; offset?: number } = {},
+  ) => apiRequest<ReconciliationPayment[]>(`/api/payments/reconciliation${buildQuery(params)}`),
+  reconcile: (
+    paymentId: string,
+    payload: { action: "refund_marked" | "honor_booking" | "dismiss"; notes: string },
+  ) =>
+    apiRequest<ReconciliationPayment>(`/api/payments/${paymentId}/reconcile`, {
       method: "POST",
       body: JSON.stringify(payload),
     }),
