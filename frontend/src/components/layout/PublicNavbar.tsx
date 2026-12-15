@@ -3,7 +3,6 @@ import { LayoutDashboard, MessageSquare, Search, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { JajaRentBrand } from "../ui";
 import { UnifiedWhereInput } from "../../features/marketplace/UnifiedWhereInput";
-import { resolveMediaUrl } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { cn, listingTypeLabel } from "../../lib/format";
 import { recordSearchClue } from "../../lib/search-clues";
@@ -17,18 +16,6 @@ const NAV_ITEMS = [
   { key: "off_plan", label: "Off-Plan", to: "/properties?listing_type=off_plan" },
   { key: "commercial", label: "Commercial", to: "/properties?listing_type=commercial" },
 ];
-
-function userInitials(name?: string): string {
-  if (!name) return "?";
-  return (
-    name
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase())
-      .join("") || "?"
-  );
-}
 
 export function PublicNavbar() {
   const { user, homeRoute } = useAuth();
@@ -95,8 +82,6 @@ export function PublicNavbar() {
     setQuickSearchOpen(false);
     navigate(`/properties${sp.toString() ? `?${sp.toString()}` : ""}`);
   }
-
-  const avatarSrc = user?.avatar_url ? resolveMediaUrl(user.avatar_url) ?? user.avatar_url : null;
 
   return (
     <header className="sticky top-0 z-40 border-b border-line/90 bg-white/95 backdrop-blur-md">
@@ -196,53 +181,28 @@ export function PublicNavbar() {
             )}
           </div>
         ) : (
-          <>
-            <nav
-              aria-label="Primary navigation"
-              className="hidden items-center gap-1 lg:flex"
-            >
-              {NAV_ITEMS.map((item) => {
-                const isSelected = activeListingType === item.key;
-                return (
-                  <Link
-                    key={item.key}
-                    to={item.to}
-                    className={cn(
-                      "rounded-full px-3 py-1.5 text-sm transition-colors",
-                      isSelected
-                        ? "bg-brand-soft font-semibold text-brand"
-                        : "text-ink-muted hover:bg-stone/80 hover:text-ink",
-                    )}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-              <span className="mx-1.5 h-4 w-px bg-line" aria-hidden="true" />
-              <Link
-                to="/about"
-                className={cn(
-                  "rounded-full px-3 py-1.5 text-sm transition-colors",
-                  location.pathname === "/about"
-                    ? "bg-brand-soft font-semibold text-brand"
-                    : "text-ink-muted hover:bg-stone/80 hover:text-ink",
-                )}
-              >
-                About
-              </Link>
-            </nav>
-            <Link
-              to="/about"
-              className={cn(
-                "hidden rounded-full px-3 py-1.5 text-sm transition-colors sm:inline-flex lg:hidden",
-                location.pathname === "/about"
-                  ? "bg-brand-soft font-semibold text-brand"
-                  : "text-ink-muted hover:bg-stone/80 hover:text-ink",
-              )}
-            >
-              About
-            </Link>
-          </>
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-1 lg:flex"
+          >
+            {NAV_ITEMS.map((item) => {
+              const isSelected = activeListingType === item.key;
+              return (
+                <Link
+                  key={item.key}
+                  to={item.to}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-sm transition-colors",
+                    isSelected
+                      ? "bg-brand-soft font-semibold text-brand"
+                      : "text-ink-muted hover:bg-stone/80 hover:text-ink",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
         )}
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
@@ -262,18 +222,6 @@ export function PublicNavbar() {
               >
                 <LayoutDashboard size={14} className="sm:hidden" />
                 <span className="hidden sm:inline">Dashboard</span>
-              </Link>
-              <Link
-                to="/settings"
-                aria-label="Profile & Settings"
-                title={user.name || "Profile & Settings"}
-                className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-line bg-stone text-xs font-semibold text-ink transition-shadow hover:ring-2 hover:ring-brand/25 sm:h-9 sm:w-9"
-              >
-                {avatarSrc ? (
-                  <img src={avatarSrc} alt={user.name} className="h-full w-full object-cover" />
-                ) : (
-                  userInitials(user.name)
-                )}
               </Link>
             </>
           ) : !isAuthPage ? (
@@ -315,17 +263,6 @@ export function PublicNavbar() {
               </Link>
             );
           })}
-          <Link
-            to="/about"
-            className={cn(
-              "shrink-0 rounded-full px-3 py-1.5 text-xs font-medium transition-colors sm:hidden",
-              location.pathname === "/about"
-                ? "bg-brand-soft font-semibold text-brand"
-                : "text-ink-muted hover:bg-stone hover:text-ink",
-            )}
-          >
-            About
-          </Link>
         </div>
       )}
     </header>
