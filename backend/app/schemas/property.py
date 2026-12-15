@@ -120,6 +120,11 @@ class LandlordLinkDecisionRequest(SQLModel):
     notes: str = ""
 
 
+class AgentLinkDecisionRequest(SQLModel):
+    decision: Literal["approve", "reject"]
+    notes: str = ""
+
+
 class PropertySuspendRequest(SQLModel):
     reason: str
 
@@ -200,6 +205,9 @@ class PropertyRead(SQLModel):
     landlord_mandate_url: Optional[str] = None
     landlord_link_requested_by_id: Optional[str] = None
     landlord_link_decided_at: Optional[datetime] = None
+    agent_link_status: str = "none"
+    agent_link_requested_by_id: Optional[str] = None
+    agent_link_decided_at: Optional[datetime] = None
     status: str
     review_notes: Optional[str] = None
     reviewed_by_id: Optional[str] = None

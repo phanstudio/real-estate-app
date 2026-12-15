@@ -1,5 +1,6 @@
 import { Video, MapPin } from "lucide-react";
 import { Link } from "react-router-dom";
+import { EmptyState } from "../../components/ui";
 import { cn } from "../../lib/format";
 import type { Inspection } from "../../types";
 
@@ -30,7 +31,20 @@ export function UpcomingViewingsList({ inspections, limit = 4 }: { inspections: 
     .slice(0, limit);
 
   if (upcoming.length === 0) {
-    return <p className="py-4 text-center text-xs text-ink-faint">No upcoming viewings.</p>;
+    return (
+      <EmptyState
+        compact
+        variant="calendar"
+        title="No upcoming viewings"
+        description="Booked in-person and video walkthroughs will appear here."
+        className="border-0 py-4"
+        action={
+          <Link to="/studio/deals" className="btn-tertiary px-3.5 py-1.5 text-xs">
+            Open Deals &amp; Viewings
+          </Link>
+        }
+      />
+    );
   }
 
   return (

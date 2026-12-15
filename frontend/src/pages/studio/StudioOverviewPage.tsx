@@ -175,27 +175,50 @@ export function StudioOverviewPage() {
         </DashCard>
       </div>
 
-      <DashCard title="Performance">
-        <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-4">
+      <DashCard
+        title="Performance"
+        action={
+          <Link to="/studio/funnel" className="text-[11px] font-semibold text-chart-1 hover:underline">
+            Sales funnel
+          </Link>
+        }
+      >
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[
-            { label: "Portfolio value", value: formatNaira(analytics.portfolio_value_ngn, true), hint: "Live listings" },
+            {
+              label: "Portfolio value",
+              value: formatNaira(analytics.portfolio_value_ngn, true),
+              hint: "Live listings",
+              to: "/studio/properties?status=published",
+            },
             {
               label: "Closed volume",
               value: formatNaira(analytics.closed_volume_ngn, true),
               hint: `${analytics.closed_count} sold / rented`,
+              to: "/studio/properties?status=sold",
             },
-            { label: "Listing views", value: compactNumber(analytics.total_views), hint: "All time" },
+            {
+              label: "Listing views",
+              value: compactNumber(analytics.total_views),
+              hint: "All time",
+              to: "/studio/properties",
+            },
             {
               label: "Active offers",
               value: analytics.active_offers_count,
               hint: `${analytics.upcoming_inspections_count} viewings booked`,
+              to: "/studio/deals",
             },
           ].map((s) => (
-            <div key={s.label} className="min-w-0">
-              <dt className="truncate text-xs text-ink-muted">{s.label}</dt>
+            <Link
+              key={s.label}
+              to={s.to}
+              className="group min-w-0 rounded-xl p-2 transition-colors hover:bg-stone/70"
+            >
+              <dt className="truncate text-xs text-ink-muted group-hover:text-ink">{s.label}</dt>
               <dd className="mt-0.5 truncate font-display text-lg font-semibold tabular-nums text-ink">{s.value}</dd>
               <dd className="truncate text-[11px] text-ink-faint">{s.hint}</dd>
-            </div>
+            </Link>
           ))}
         </dl>
       </DashCard>

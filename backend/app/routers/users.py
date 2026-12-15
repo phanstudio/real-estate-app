@@ -33,7 +33,7 @@ def list_user_directory(
             detail="Directory access is restricted to verified partners and admins",
         )
     term = (q or "").strip().lower()
-    if current_user.role != "admin" and role == "landlord" and len(term) < 2:
+    if current_user.role != "admin" and role in {"landlord", "agent"} and len(term) < 2:
         return []
     stmt = select(User).where(User.is_active == True, User.is_suspended == False)  # noqa: E712
     if role:

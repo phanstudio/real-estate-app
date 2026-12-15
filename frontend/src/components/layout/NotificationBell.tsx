@@ -4,9 +4,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { notificationsApi, type NotificationItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { enableFcmWebPush, isFcmConfigured, subscribeForegroundPush } from "../../lib/firebase-push";
-import { formatDateTime } from "../../lib/format";
+import { cn, formatDateTime } from "../../lib/format";
 
-export function NotificationBell() {
+interface NotificationBellProps {
+  variant?: "default" | "ghost";
+}
+
+export function NotificationBell({ variant = "default" }: NotificationBellProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -86,7 +90,10 @@ export function NotificationBell() {
           void load();
         }}
         aria-label="Notifications"
-        className="relative flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink-muted transition-colors hover:bg-stone hover:text-ink"
+        className={cn(
+          "relative flex h-10 w-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-stone hover:text-ink sm:h-9 sm:w-9",
+          variant === "default" ? "border border-line bg-white" : "border border-transparent bg-transparent",
+        )}
       >
         <Bell size={15} />
         {unreadCount > 0 && (

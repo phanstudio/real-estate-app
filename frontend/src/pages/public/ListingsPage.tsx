@@ -307,26 +307,26 @@ export function ListingsPage() {
 
   const mapEmptyPane = (
     <EmptyState
-      icon={<Building2 size={20} />}
+      variant="search"
       title="No properties in this map area"
       description="Zoom out, pan to a nearby neighbourhood, or clear your active filters."
       action={
-        <div className="flex flex-wrap justify-center gap-2">
-          <button
-            type="button"
-            onClick={() => setSearchParams({})}
-            className="rounded-xl bg-ink px-4 py-2 text-xs font-semibold text-white"
-          >
-            Reset Filters
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleSetAlert()}
-            className="rounded-xl border border-line bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-stone"
-          >
-            Save Search Alert
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setSearchParams({})}
+          className="btn-primary px-4 py-2 text-xs"
+        >
+          Reset Filters
+        </button>
+      }
+      secondaryAction={
+        <button
+          type="button"
+          onClick={() => void handleSetAlert()}
+          className="btn-tertiary px-4 py-2 text-xs"
+        >
+          Save Search Alert
+        </button>
       }
     />
   );
@@ -615,14 +615,14 @@ export function ListingsPage() {
           />
         ) : (
           <EmptyState
-            icon={<Building2 size={22} />}
+            variant="search"
             title="No matching properties"
             description="Try clearing a district or bedroom filter to explore more listings."
             action={
               <button
                 type="button"
                 onClick={() => setSearchParams({})}
-                className="rounded-xl bg-ink px-5 py-2.5 text-xs font-medium text-white"
+                className="btn-primary px-5 py-2.5 text-xs"
               >
                 Clear All Filters
               </button>

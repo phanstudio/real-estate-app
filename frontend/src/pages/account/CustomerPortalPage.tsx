@@ -8,12 +8,13 @@ import {
   CreditCard,
   HandCoins,
   Heart,
+  MessageSquare,
   ReceiptText,
   Star,
   Trash2,
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { GlassBentoCard, PageHeader, StatusPill } from "../../components/ui";
+import { EmptyState, GlassBentoCard, PageHeader, StatusPill } from "../../components/ui";
 import { MarkOfferPaidModal, PriorityRebookModal, TransactionDetailDrawer } from "../../features/deals";
 import { ReviewModal } from "../../features/reviews/ReviewModal";
 import {
@@ -146,21 +147,40 @@ export function CustomerPortalPage() {
       i.status === "confirmed",
   ).length;
 
+  function jumpToSection(
+    tab: "offers" | "deals" | "inspections" | "saved" | "alerts",
+    elementId: string,
+  ) {
+    setMobileTab(tab);
+    requestAnimationFrame(() => {
+      document.getElementById(elementId)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
   return (
     <div className="space-y-4 sm:space-y-6">
       <PageHeader
         title="My Portal"
         description="Your offers, viewings, saved homes and receipts."
         actions={
-          <Link to="/properties" className="btn-primary w-full px-4 py-2.5 text-xs sm:w-auto">
-            Explore listings <ArrowUpRight size={14} />
-          </Link>
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+            <Link to="/messages" className="btn-tertiary px-3.5 py-2.5 text-xs">
+              <MessageSquare size={14} /> Messages
+            </Link>
+            <Link to="/properties" className="btn-primary flex-1 px-4 py-2.5 text-xs sm:flex-initial">
+              Explore listings <ArrowUpRight size={14} />
+            </Link>
+          </div>
         }
       />
 
-      {/* At-a-glance KPI Summary Strip (uxpeak metric hierarchy) */}
+      {/* Interactive KPI summary cards */}
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <div className="surface-card rounded-2xl bg-white p-4">
+        <button
+          type="button"
+          onClick={() => jumpToSection("offers", "section-offers")}
+          className="surface-card rounded-2xl bg-white p-4 text-left"
+        >
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Active Offers</span>
             <HandCoins size={14} />
@@ -168,8 +188,12 @@ export function CustomerPortalPage() {
           <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
             {activeOffersCount}
           </p>
-        </div>
-        <div className="surface-card rounded-2xl bg-white p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpToSection("inspections", "section-inspections")}
+          className="surface-card rounded-2xl bg-white p-4 text-left"
+        >
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Scheduled Viewings</span>
             <Calendar size={14} />
@@ -177,8 +201,12 @@ export function CustomerPortalPage() {
           <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
             {upcomingInspectionsCount}
           </p>
-        </div>
-        <div className="surface-card rounded-2xl bg-white p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpToSection("saved", "section-saved")}
+          className="surface-card rounded-2xl bg-white p-4 text-left"
+        >
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Saved Homes</span>
             <Heart size={14} />
@@ -186,8 +214,12 @@ export function CustomerPortalPage() {
           <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
             {saved.length}
           </p>
-        </div>
-        <div className="surface-card rounded-2xl bg-white p-4">
+        </button>
+        <button
+          type="button"
+          onClick={() => jumpToSection("alerts", "section-alerts")}
+          className="surface-card rounded-2xl bg-white p-4 text-left"
+        >
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>Search Alerts</span>
             <Bell size={14} />
@@ -195,7 +227,7 @@ export function CustomerPortalPage() {
           <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
             {alerts.length}
           </p>
-        </div>
+        </button>
       </div>
 
       {toast && (
@@ -290,21 +322,21 @@ export function CustomerPortalPage() {
         ))}
       </div>
 
-      <div className={mobileTab === "offers" ? "block" : "hidden md:block"}>
+      <div id="section-offers" className={mobileTab === "offers" ? "block scroll-mt-20" : "hidden scroll-mt-20 md:block"}>
         <GlassBentoCard title={`My Offers & Reservations (${offers.length})`} icon={<HandCoins size={15} />}>
         <div className="space-y-3">
           {offers.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
-              <div>
-                <p className="text-xs font-medium text-ink">No offers submitted yet</p>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  When you make an offer or reserve a property, live status updates appear here.
-                </p>
-              </div>
-              <Link to="/properties" className="btn-tertiary px-3.5 py-1.5 text-xs">
-                Browse Homes
-              </Link>
-            </div>
+            <EmptyState
+              compact
+              variant="deals"
+              title="No offers submitted yet"
+              description="When you make an offer or reserve a property, live status updates appear here."
+              action={
+                <Link to="/properties" className="btn-primary px-4 py-2 text-xs">
+                  Browse Homes
+                </Link>
+              }
+            />
           ) : (
             <>
               {offers.slice(0, sectionLimits.offers).map((offer) => {
@@ -440,7 +472,7 @@ export function CustomerPortalPage() {
                   </div>
 
                   {!isTerminalOffer && (
-                    <div className="grid grid-cols-4 gap-1.5 pt-1 text-[10px] font-medium">
+                    <div className="grid grid-cols-2 gap-2 pt-1 text-[11px] font-medium sm:grid-cols-4 sm:gap-1.5 sm:text-[10px]">
                       {["Offer Sent", "Terms Agreed", "Payment Proof", "Deal Closed"].map((label, idx) => {
                         const active = idx + 1 <= currentStep;
                         return (
@@ -535,16 +567,31 @@ export function CustomerPortalPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className={mobileTab === "deals" ? "block" : "hidden md:block"}>
+        <div id="section-deals" className={mobileTab === "deals" ? "block scroll-mt-20" : "hidden scroll-mt-20 md:block"}>
         <GlassBentoCard title={`My Closed Deals (${txns.length})`} icon={<ReceiptText size={15} />}>
           <div className="space-y-3">
             {txns.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
-                <p className="text-xs font-medium text-ink">No finalized receipts yet</p>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  Completed purchases and rental agreements generate verified NGN receipts here.
-                </p>
-              </div>
+              <EmptyState
+                compact
+                variant="deals"
+                title="No finalized receipts yet"
+                description="Completed purchases and rental agreements generate verified NGN receipts here."
+                action={
+                  offers.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => jumpToSection("offers", "section-offers")}
+                      className="btn-tertiary px-4 py-2 text-xs"
+                    >
+                      View Active Offers
+                    </button>
+                  ) : (
+                    <Link to="/properties" className="btn-primary px-4 py-2 text-xs">
+                      Explore Properties
+                    </Link>
+                  )
+                }
+              />
             ) : (
               <>
                 {txns.slice(0, sectionLimits.deals).map((t) => (
@@ -582,21 +629,21 @@ export function CustomerPortalPage() {
         </GlassBentoCard>
         </div>
 
-        <div className={mobileTab === "inspections" ? "block" : "hidden md:block"}>
+        <div id="section-inspections" className={mobileTab === "inspections" ? "block scroll-mt-20" : "hidden scroll-mt-20 md:block"}>
         <GlassBentoCard title={`My Inspections (${inspections.length})`} icon={<Calendar size={15} />}>
           <div className="space-y-3">
             {inspections.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
-                <div>
-                  <p className="text-xs font-medium text-ink">No viewings scheduled</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    Book an in-person or live video walkthrough on any listing.
-                  </p>
-                </div>
-                <Link to="/properties" className="btn-tertiary px-3 py-1.5 text-xs">
-                  Find a Property
-                </Link>
-              </div>
+              <EmptyState
+                compact
+                variant="calendar"
+                title="No viewings scheduled"
+                description="Book an in-person or live video walkthrough on any listing."
+                action={
+                  <Link to="/properties" className="btn-primary px-4 py-2 text-xs">
+                    Find a Property
+                  </Link>
+                }
+              />
             ) : (
               <>
                 {inspections.slice(0, sectionLimits.inspections).map((i) => {
@@ -621,7 +668,16 @@ export function CustomerPortalPage() {
                       {formatDateTime(i.scheduled_at)}
                     </span>
                   </div>
-                  <p className="font-medium text-ink">{i.property?.title}</p>
+                  {i.property?.slug ? (
+                    <Link
+                      to={`/properties/${i.property.slug}`}
+                      className="block font-medium text-ink hover:text-brand hover:underline"
+                    >
+                      {i.property.title}
+                    </Link>
+                  ) : (
+                    <p className="font-medium text-ink">{i.property?.title}</p>
+                  )}
                   <p className="text-xs text-ink-muted">Host: {i.host?.name}</p>
 
                   {i.total_fee_ngn > 0 && (
@@ -864,21 +920,21 @@ export function CustomerPortalPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className={mobileTab === "saved" ? "block" : "hidden md:block"}>
+        <div id="section-saved" className={mobileTab === "saved" ? "block scroll-mt-20" : "hidden scroll-mt-20 md:block"}>
         <GlassBentoCard title={`Saved Listings (${saved.length})`} icon={<Heart size={15} />}>
           <div className="space-y-3">
             {saved.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
-                <div>
-                  <p className="text-xs font-medium text-ink">Your shortlist is empty</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    Tap the heart icon on any listing to compare your favourites here.
-                  </p>
-                </div>
-                <Link to="/properties" className="btn-tertiary px-3 py-1.5 text-xs">
-                  Explore
-                </Link>
-              </div>
+              <EmptyState
+                compact
+                variant="listings"
+                title="Your shortlist is empty"
+                description="Tap the heart icon on any listing to compare your favourites here."
+                action={
+                  <Link to="/properties" className="btn-primary px-4 py-2 text-xs">
+                    Explore Properties
+                  </Link>
+                }
+              />
             ) : (
               <>
                 {saved.slice(0, sectionLimits.saved).map((item) => {
@@ -940,24 +996,24 @@ export function CustomerPortalPage() {
         </GlassBentoCard>
         </div>
 
-        <div className={mobileTab === "alerts" ? "block" : "hidden md:block"}>
+        <div id="section-alerts" className={mobileTab === "alerts" ? "block scroll-mt-20" : "hidden scroll-mt-20 md:block"}>
         <GlassBentoCard title={`Saved Searches & Alerts (${alerts.length})`} icon={<Bell size={15} />}>
           <p className="mb-3 text-xs text-ink-muted">
             Get notified when new listings match your saved search filters.
           </p>
           <div className="space-y-3">
             {alerts.length === 0 ? (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
-                <div>
-                  <p className="text-xs font-medium text-ink">No saved searches yet</p>
-                  <p className="mt-0.5 text-xs text-ink-muted">
-                    Apply your filters on Explore Listings and save a search to track new matches.
-                  </p>
-                </div>
-                <Link to="/properties" className="btn-tertiary px-3 py-1.5 text-xs">
-                  Create Saved Search
-                </Link>
-              </div>
+              <EmptyState
+                compact
+                variant="search"
+                title="No saved searches yet"
+                description="Apply your filters on Explore Listings and save a search to track new matches."
+                action={
+                  <Link to="/properties" className="btn-primary px-4 py-2 text-xs">
+                    Create Saved Search
+                  </Link>
+                }
+              />
             ) : (
               <>
                 {alerts.slice(0, sectionLimits.alerts).map((alert) => {
@@ -1027,9 +1083,18 @@ export function CustomerPortalPage() {
             {myReviews.slice(0, sectionLimits.reviews).map((rev) => (
               <div key={rev.id} className="rounded-2xl border border-line bg-white/85 p-4 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-medium text-ink">
-                    {rev.property?.title ?? rev.property_id}
-                  </span>
+                  {rev.property?.slug ? (
+                    <Link
+                      to={`/properties/${rev.property.slug}`}
+                      className="text-sm font-medium text-ink hover:text-brand hover:underline"
+                    >
+                      {rev.property.title}
+                    </Link>
+                  ) : (
+                    <span className="text-sm font-medium text-ink">
+                      {rev.property?.title ?? rev.property_id}
+                    </span>
+                  )}
                   <div className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
                       <Star size={12} className="fill-amber-400 text-amber-400" /> {rev.rating}.0

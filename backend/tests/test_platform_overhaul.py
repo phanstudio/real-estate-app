@@ -304,3 +304,95 @@ class PlatformOverhaulTests(unittest.TestCase):
         counts = self.client.get("/api/ops/queue-counts", headers=admin_h)
         self.assertEqual(counts.status_code, 200)
         self.assertIn("payments_all_reconciliation", counts.json())
+
+    def test_agent_assignment_requires_acceptance_and_pending_edits_stay_hidden_until_approved(self) -> None:
+        landlord_h = self._headers("landlord@jajarent.com")
+        agent_h = self._headers("agent@jajarent.com")
+        admin_h = self._headers("admin@jajarent.com")
+
+        # Landlord assigns agent -> starts pending_approval & hidden from public listing until agent accepts
+        create_res = self.client.post(
+            "/api/properties",
+            headers=landlord_h,
+            json={
+                "title": "Victoria Island Partner Consent Suite",
+                "listing_type": "rent",
+                "property_type": "apartment",
+                "price_ngn": 6_000_000,
+                "rent_period": "yearly",
+                "state": "Lagos",
+                "city": "Lagos",
+                "area": "Victoria Island",
+                "agent_id": "u-agent-1",
+                "submit_for_review": True,
+            },
+        )
+        self.assertEqual(create_res.status_code, 201, create_res.text)
+        prop = create_res.json()
+        self.assertEqual(prop["agent_link_status"], "pending_approval")
+
+        # Admin publishes listing while agent link is still pending
+        pub_res = self.client.post(
+            f"/api/properties/{prop['id']}/review",
+            headers=admin_h,
+            json={"decision": "approve", "notes": "Published"},
+        )
+        self.assertEqual(pub_res.status_code, 200)
+
+        # Public viewer does NOT see unapproved agent or internal flags
+        pub_view = self.client.get(f"/api/properties/{prop['slug']}").json()
+        self.assertIsNone(pub_view["agent"])
+        self.assertIsNone(pub_view["agent_id"])
+
+        # Agent sees incoming request and accepts representation -> now visible publicly
+        inc_ag = self.client.get("/api/properties/agent-requests/incoming", headers=agent_h)
+        self.assertEqual(inc_ag.status_code, 200)
+        self.assertTrue(any(p["id"] == prop["id"] for p in inc_ag.json()))
+
+        acc_ag = self.client.post(
+            f"/api/properties/{prop['id']}/agent-link/respond",
+            headers=agent_h,
+            json={"decision": "approve", "notes": "Happy to represent"},
+        )
+        self.assertEqual(acc_ag.status_code, 200)
+        self.assertEqual(acc_ag.json()["agent_link_status"], "approved")
+
+        pub_after_agent = self.client.get(f"/api/properties/{prop['slug']}").json()
+        self.assertIsNotNone(pub_after_agent["agent"])
+
+        # Landlord edits published listing: full form resend keeps ONLY changed fields in pending_edit_json
+        # and does NOT change the public live listing until Admin approves
+        patch_res = self.client.patch(
+            f"/api/properties/{prop['id']}",
+            headers=landlord_h,
+            json={
+                "title": "Victoria Island Renovated Penthouse",
+                "summary": pub_view["summary"],
+                "description": pub_view["description"],
+                "price_ngn": 6_000_000,
+                "state": "Lagos",
+                "city": "Lagos",
+                "area": "Victoria Island",
+            },
+        )
+        self.assertEqual(patch_res.status_code, 200, patch_res.text)
+        patched = patch_res.json()
+        self.assertTrue(patched["has_pending_edit"])
+        self.assertEqual(patched["title"], "Victoria Island Partner Consent Suite")
+        self.assertEqual(list(patched["pending_edit_json"].keys()), ["title"])
+
+        # Public still sees old title AND no pending_edit_json leak
+        pub_before_approve = self.client.get(f"/api/properties/{prop['slug']}").json()
+        self.assertEqual(pub_before_approve["title"], "Victoria Island Partner Consent Suite")
+        self.assertFalse(pub_before_approve["has_pending_edit"])
+        self.assertIsNone(pub_before_approve["pending_edit_json"])
+
+        # Admin approves -> new title goes live
+        rev_ok = self.client.post(
+            f"/api/properties/{prop['id']}/review",
+            headers=admin_h,
+            json={"decision": "approve", "notes": "Edit approved"},
+        )
+        self.assertEqual(rev_ok.status_code, 200)
+        pub_after_approve = self.client.get(f"/api/properties/{prop['slug']}").json()
+        self.assertEqual(pub_after_approve["title"], "Victoria Island Renovated Penthouse")

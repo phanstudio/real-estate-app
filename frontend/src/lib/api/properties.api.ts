@@ -56,6 +56,13 @@ export const propertiesApi = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  listIncomingAgentLinks: () =>
+    apiRequest<Property[]>("/api/properties/agent-requests/incoming"),
+  respondAgentLink: (id: string, payload: { decision: "approve" | "reject"; notes?: string }) =>
+    apiRequest<PropertyDetail>(`/api/properties/${id}/agent-link/respond`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
   extendDraft: (id: string) =>
     apiRequest<PropertyDetail>(`/api/properties/${id}/extend-draft`, { method: "POST" }),
   listAdminAll: (

@@ -1,4 +1,5 @@
 from .amenity import Amenity
+from .analytics import PropertyFunnelEvent
 from .chat import InquiryMessage, InquiryThread
 from .customer_features import SavedProperty, SearchAlert, UserSearchHistory
 from .deal import Inspection, Offer, Transaction
@@ -14,6 +15,7 @@ from .user import User, UserSession
 __all__ = [
     "Amenity",
     "AdvertiserKycSubmission",
+    "PropertyFunnelEvent",
     "User",
     "UserSession",
     "Property",

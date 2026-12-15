@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, ExternalLink, FileText, Maximize2, ShieldAlert, ShieldCheck, XCircle } from "lucide-react";
-import { Combobox, GlassBentoCard, Modal, PageHeader, StatusPill, type ComboboxOption } from "../../components/ui";
+import { Link } from "react-router-dom";
+import { Combobox, EmptyState, GlassBentoCard, Modal, PageHeader, StatusPill, type ComboboxOption } from "../../components/ui";
 import { kycApi, resolveMediaUrl, type KycSubmission } from "../../lib/api";
 import { formatDateTime } from "../../lib/format";
 
@@ -73,9 +74,41 @@ export function AdminKycQueuePage() {
       )}
 
       {items.length === 0 ? (
-        <GlassBentoCard className="p-8 text-center text-sm text-ink-muted">
-          No KYC submissions match this filter.
-        </GlassBentoCard>
+        <EmptyState
+          variant="queue"
+          title={statusFilter ? "No KYC submissions in this stage" : "No KYC submissions yet"}
+          description={
+            statusFilter
+              ? "Switch back to all KYC submissions or check the property review queue."
+              : "Identity verification requests from landlords and agents will appear here."
+          }
+          action={
+            statusFilter ? (
+              <button
+                type="button"
+                onClick={() => setStatusFilter("")}
+                className="btn-primary px-4 py-2 text-xs"
+              >
+                Show All Submissions
+              </button>
+            ) : (
+              <Link to="/admin/review-queue" className="btn-primary px-4 py-2 text-xs">
+                Review Listings Queue
+              </Link>
+            )
+          }
+          secondaryAction={
+            statusFilter ? (
+              <Link to="/admin/review-queue" className="btn-tertiary px-4 py-2 text-xs">
+                Review Listings Queue
+              </Link>
+            ) : (
+              <Link to="/admin" className="btn-tertiary px-4 py-2 text-xs">
+                Admin Overview
+              </Link>
+            )
+          }
+        />
       ) : (
         <div className="space-y-4">
           {items.map((item) => (
@@ -110,7 +143,7 @@ export function AdminKycQueuePage() {
                 </div>
               </div>
 
-              <div className="grid gap-2 rounded-2xl bg-stone/60 p-3.5 text-xs text-ink-muted sm:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2.5 rounded-2xl bg-stone/60 p-3.5 text-xs text-ink-muted sm:grid-cols-2 lg:grid-cols-4">
                 <div>
                   ID Type: <strong className="uppercase text-ink">{item.id_type.replace("_", " ")}</strong>
                 </div>

@@ -9,6 +9,7 @@ from ..models.deal import Offer
 from ..models.property import Property, PropertyReviewLog
 from ..models.user import User
 from ..schemas.property import (
+    AgentLinkDecisionRequest,
     LandlordLinkDecisionRequest,
     PropertyCreate,
     PropertyPhoto,
@@ -145,11 +146,26 @@ def _log_review(
 def user_owns_or_linked(user: User, prop: Property) -> bool:
     if user.role == "admin":
         return True
-    if prop.created_by_id == user.id or prop.agent_id == user.id:
+    if prop.created_by_id == user.id:
         return True
+    if prop.agent_id == user.id:
+        return getattr(prop, "agent_link_status", "approved") in {"approved", "none"}
     if prop.landlord_id == user.id:
         return getattr(prop, "landlord_link_status", "approved") in {"approved", "none"}
     return False
+
+
+def _value_differs(current: Any, incoming: Any) -> bool:
+    """Compare live property field against staged payload so unchanged fields do not pollute diffs."""
+    if current == incoming:
+        return False
+    if isinstance(current, list) and isinstance(incoming, list):
+        return current != incoming
+    if current is None and incoming in ("", []):
+        return False
+    if incoming is None and current in ("", []):
+        return False
+    return True
 
 
 def _validate_partner(session: Session, user_id: Optional[str], expected_role: str) -> Optional[User]:
@@ -249,8 +265,7 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
     agent_id = payload.agent_id or (creator.id if creator.role == "agent" else None)
 
     landlord_user = _validate_partner(session, landlord_id, "landlord") if landlord_id else None
-    if agent_id:
-        _validate_partner(session, agent_id, "agent")
+    agent_user = _validate_partner(session, agent_id, "agent") if agent_id else None
 
     if payload.submit_for_review and not advertiser_can_publish(creator):
         raise HTTPException(
@@ -280,6 +295,17 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         else:
             link_status = "pending_approval"
             link_requested_by = creator.id
+
+    agent_link_status = "none"
+    agent_link_requested_by: Optional[str] = None
+    agent_link_decided_at: Optional[datetime] = None
+    if agent_id:
+        if creator.role in {"agent", "admin"} or agent_id == creator.id:
+            agent_link_status = "approved"
+            agent_link_decided_at = now
+        else:
+            agent_link_status = "pending_approval"
+            agent_link_requested_by = creator.id
 
     prop = Property(
         id=new_id(),
@@ -328,6 +354,9 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
         landlord_mandate_url=payload.landlord_mandate_url,
         landlord_link_requested_by_id=link_requested_by,
         landlord_link_decided_at=link_decided_at,
+        agent_link_status=agent_link_status,
+        agent_link_requested_by_id=agent_link_requested_by,
+        agent_link_decided_at=agent_link_decided_at,
         status=initial_status,
         submitted_at=now if payload.submit_for_review else None,
         draft_expires_at=(now + timedelta(days=30)) if initial_status == "draft" else None,
@@ -357,6 +386,19 @@ def create_property_draft(session: Session, creator: User, payload: PropertyCrea
             metadata={"property_id": prop.id, "landlord_link_status": "pending_approval"},
         )
 
+    if agent_link_status == "pending_approval" and agent_user and agent_user.id != creator.id:
+        notify_user(
+            session,
+            user=agent_user,
+            category="property_review",
+            title="Approve agent listing assignment",
+            body=f"{creator.name} requested to assign you as the licensed agent on {prop.title}. Review and approve or decline in Studio.",
+            target_route="/studio/properties",
+            send_push=True,
+            send_email=True,
+            metadata={"property_id": prop.id, "agent_link_status": "pending_approval"},
+        )
+
     session.commit()
     session.refresh(prop)
     return prop
@@ -375,10 +417,11 @@ def update_property_listing(
 
     data = payload.model_dump(exclude_unset=True)
     landlord_target: Optional[User] = None
+    agent_target: Optional[User] = None
     if "landlord_id" in data and data["landlord_id"]:
         landlord_target = _validate_partner(session, data["landlord_id"], "landlord")
     if "agent_id" in data and data["agent_id"]:
-        _validate_partner(session, data["agent_id"], "agent")
+        agent_target = _validate_partner(session, data["agent_id"], "agent")
     if "is_featured" in data and actor.role != "admin":
         data.pop("is_featured")
 
@@ -419,27 +462,44 @@ def update_property_listing(
                 prop.landlord_id = new_ll_id
                 prop.landlord_mandate_url = mandate_url
                 if new_ll_id:
-                    prop.landlord_link_status = "pending_approval" if actor.role == "agent" else "approved"
-                    prop.landlord_link_requested_by_id = actor.id if actor.role == "agent" else None
-                    prop.landlord_link_decided_at = None if actor.role == "agent" else now
+                    prop.landlord_link_status = "approved" if actor.role == "landlord" or new_ll_id == actor.id else "pending_approval"
+                    prop.landlord_link_requested_by_id = None if prop.landlord_link_status == "approved" else actor.id
+                    prop.landlord_link_decided_at = now if prop.landlord_link_status == "approved" else None
                 else:
                     prop.landlord_link_status = "none"
                     prop.landlord_link_requested_by_id = None
                     prop.landlord_link_decided_at = None
+        if "agent_id" in data:
+            new_ag_id = data.pop("agent_id")
+            if new_ag_id != prop.agent_id:
+                prop.agent_id = new_ag_id
+                if new_ag_id:
+                    prop.agent_link_status = "approved" if actor.role == "agent" or new_ag_id == actor.id else "pending_approval"
+                    prop.agent_link_requested_by_id = None if prop.agent_link_status == "approved" else actor.id
+                    prop.agent_link_decided_at = now if prop.agent_link_status == "approved" else None
+                else:
+                    prop.agent_link_status = "none"
+                    prop.agent_link_requested_by_id = None
+                    prop.agent_link_decided_at = None
 
         staged = dict(prop.pending_edit_json or {})
-        staged.update(data)
-        prop.pending_edit_json = staged
+        for field_key, incoming_val in data.items():
+            if _value_differs(getattr(prop, field_key, None), incoming_val):
+                staged[field_key] = incoming_val
+            elif field_key in staged:
+                staged.pop(field_key, None)
+        prop.pending_edit_json = staged if staged else None
         prop.has_pending_edit = bool(staged)
         prop.updated_at = now
-        _log_review(
-            session,
-            prop.id,
-            actor.id,
-            prop.status,
-            prop.status,
-            "Staged listing edits for admin review while keeping listing live.",
-        )
+        if staged:
+            _log_review(
+                session,
+                prop.id,
+                actor.id,
+                prop.status,
+                prop.status,
+                "Staged listing edits for admin review while keeping listing live.",
+            )
         session.add(prop)
         if prop.landlord_link_status == "pending_approval" and landlord_target and landlord_target.id != actor.id:
             notify_user(
@@ -453,12 +513,25 @@ def update_property_listing(
                 send_email=True,
                 metadata={"property_id": prop.id},
             )
+        if prop.agent_link_status == "pending_approval" and agent_target and agent_target.id != actor.id:
+            notify_user(
+                session,
+                user=agent_target,
+                category="property_review",
+                title="Approve agent listing assignment",
+                body=f"{actor.name} requested to assign you as the licensed agent on {prop.title}.",
+                target_route="/studio/properties",
+                send_push=True,
+                send_email=True,
+                metadata={"property_id": prop.id},
+            )
         session.commit()
         session.refresh(prop)
         return prop
 
     # Direct update for drafts, changes_requested, rejected, pending_review, or admin edits
     landlord_changed = "landlord_id" in data and data["landlord_id"] != prop.landlord_id
+    agent_changed = "agent_id" in data and data["agent_id"] != prop.agent_id
     location_changed = any(k in data for k in ("state", "area"))
     coords_provided = "latitude" in data or "longitude" in data
     published_loc_changed = any(k in data for k in ("state", "city", "area", "latitude", "longitude"))
@@ -485,6 +558,31 @@ def update_property_listing(
                     category="property_review",
                     title="Approve landlord listing link",
                     body=f"{actor.name} requested to link you as landlord on {prop.title}.",
+                    target_route="/studio/properties",
+                    send_push=True,
+                    send_email=True,
+                    metadata={"property_id": prop.id},
+                )
+
+    if agent_changed:
+        if not prop.agent_id:
+            prop.agent_link_status = "none"
+            prop.agent_link_requested_by_id = None
+            prop.agent_link_decided_at = None
+        elif actor.role in {"admin", "agent"} or prop.agent_id == actor.id:
+            prop.agent_link_status = "approved"
+            prop.agent_link_decided_at = now
+        else:
+            prop.agent_link_status = "pending_approval"
+            prop.agent_link_requested_by_id = actor.id
+            prop.agent_link_decided_at = None
+            if agent_target and agent_target.id != actor.id:
+                notify_user(
+                    session,
+                    user=agent_target,
+                    category="property_review",
+                    title="Approve agent listing assignment",
+                    body=f"{actor.name} requested to assign you as the licensed agent on {prop.title}.",
                     target_route="/studio/properties",
                     send_push=True,
                     send_email=True,
@@ -524,6 +622,68 @@ def extend_property_draft(session: Session, actor: User, prop: Property) -> Prop
     now = utc_now()
     base = prop.draft_expires_at if prop.draft_expires_at and prop.draft_expires_at > now else now
     prop.draft_expires_at = base + timedelta(days=30)
+    prop.updated_at = now
+    session.add(prop)
+    session.commit()
+    session.refresh(prop)
+    return prop
+
+
+def respond_to_agent_link(
+    session: Session,
+    actor: User,
+    prop: Property,
+    payload: AgentLinkDecisionRequest,
+) -> Property:
+    if actor.role != "admin" and prop.agent_id != actor.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the named licensed agent or admin can respond to this assignment request",
+        )
+    if prop.agent_link_status != "pending_approval":
+        raise HTTPException(
+            status_code=400,
+            detail="This property does not have a pending agent assignment request",
+        )
+
+    now = utc_now()
+    requester = session.get(User, prop.agent_link_requested_by_id or prop.landlord_id or prop.created_by_id)
+    if payload.decision == "approve":
+        prop.agent_link_status = "approved"
+        prop.agent_link_decided_at = now
+        note = payload.notes.strip() or f"Agent {actor.name} accepted listing assignment on {prop.title}."
+        _log_review(session, prop.id, actor.id, prop.status, prop.status, note)
+        if requester and requester.id != actor.id:
+            notify_user(
+                session,
+                user=requester,
+                category="property_review",
+                title="Agent assignment accepted",
+                body=f"{actor.name} accepted representing {prop.title}.",
+                target_route=f"/studio/properties/{prop.id}/edit",
+                send_push=True,
+                send_email=False,
+                metadata={"property_id": prop.id},
+            )
+    else:
+        prop.agent_link_status = "rejected"
+        prop.agent_link_decided_at = now
+        prop.agent_id = None
+        note = payload.notes.strip() or f"Agent {actor.name} declined listing assignment."
+        _log_review(session, prop.id, actor.id, prop.status, prop.status, note)
+        if requester and requester.id != actor.id:
+            notify_user(
+                session,
+                user=requester,
+                category="property_review",
+                title="Agent assignment declined",
+                body=f"{actor.name} declined the agent assignment on {prop.title}: {note}",
+                target_route=f"/studio/properties/{prop.id}/edit",
+                send_push=True,
+                send_email=True,
+                metadata={"property_id": prop.id},
+            )
+
     prop.updated_at = now
     session.add(prop)
     session.commit()
@@ -574,6 +734,68 @@ def respond_to_landlord_link(
                 category="property_review",
                 title="Landlord link declined",
                 body=f"{actor.name} declined the landlord link on {prop.title}: {note}",
+                target_route=f"/studio/properties/{prop.id}/edit",
+                send_push=True,
+                send_email=True,
+                metadata={"property_id": prop.id},
+            )
+
+    prop.updated_at = now
+    session.add(prop)
+    session.commit()
+    session.refresh(prop)
+    return prop
+
+
+def respond_to_agent_link(
+    session: Session,
+    actor: User,
+    prop: Property,
+    payload: AgentLinkDecisionRequest,
+) -> Property:
+    if actor.role != "admin" and prop.agent_id != actor.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the named licensed agent or admin can respond to this assignment request",
+        )
+    if prop.agent_link_status != "pending_approval":
+        raise HTTPException(
+            status_code=400,
+            detail="This property does not have a pending agent assignment request",
+        )
+
+    now = utc_now()
+    requester = session.get(User, prop.agent_link_requested_by_id or prop.landlord_id or prop.created_by_id)
+    if payload.decision == "approve":
+        prop.agent_link_status = "approved"
+        prop.agent_link_decided_at = now
+        note = payload.notes.strip() or f"Agent {actor.name} accepted listing assignment on {prop.title}."
+        _log_review(session, prop.id, actor.id, prop.status, prop.status, note)
+        if requester and requester.id != actor.id:
+            notify_user(
+                session,
+                user=requester,
+                category="property_review",
+                title="Agent assignment accepted",
+                body=f"{actor.name} accepted representing {prop.title}.",
+                target_route=f"/studio/properties/{prop.id}/edit",
+                send_push=True,
+                send_email=False,
+                metadata={"property_id": prop.id},
+            )
+    else:
+        prop.agent_link_status = "rejected"
+        prop.agent_link_decided_at = now
+        prop.agent_id = None
+        note = payload.notes.strip() or f"Agent {actor.name} declined listing assignment."
+        _log_review(session, prop.id, actor.id, prop.status, prop.status, note)
+        if requester and requester.id != actor.id:
+            notify_user(
+                session,
+                user=requester,
+                category="property_review",
+                title="Agent assignment declined",
+                body=f"{actor.name} declined the agent assignment on {prop.title}: {note}",
                 target_route=f"/studio/properties/{prop.id}/edit",
                 send_push=True,
                 send_email=True,

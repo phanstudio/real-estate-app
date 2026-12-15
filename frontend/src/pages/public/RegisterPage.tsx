@@ -184,7 +184,7 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex min-h-[calc(100vh-8rem)] max-w-2xl flex-col justify-center px-4 py-10 sm:py-12">
+    <div className="mx-auto flex min-h-[calc(100dvh-8rem)] max-w-2xl flex-col justify-center px-4 py-8 sm:py-12">
       <div className="surface-elevated rounded-3xl bg-white p-5 sm:p-8">
         {/* Header */}
         <div className="mb-6 flex flex-col items-center gap-3 text-center">
@@ -246,7 +246,7 @@ export function RegisterPage() {
         {/* Step 0: choose a role (shown before the multi-step advertiser signup) */}
         {step === "role" && (
           <div className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Account type">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3" role="radiogroup" aria-label="Account type">
               {ROLE_CARDS.map((card) => {
                 const Icon = card.icon;
                 const selected = role === card.key;

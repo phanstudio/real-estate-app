@@ -80,6 +80,10 @@ class Property(SQLModel, table=True):
     landlord_mandate_url: Optional[str] = None
     landlord_link_requested_by_id: Optional[str] = Field(default=None, foreign_key="user.id")
     landlord_link_decided_at: Optional[datetime] = None
+    # none | pending_approval | approved | rejected
+    agent_link_status: str = Field(default="none", index=True)
+    agent_link_requested_by_id: Optional[str] = Field(default=None, foreign_key="user.id")
+    agent_link_decided_at: Optional[datetime] = None
 
     # draft | pending_review | changes_requested | rejected | published | reserved | sold | rented | suspended
     status: str = Field(default="draft", index=True)

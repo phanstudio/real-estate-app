@@ -190,6 +190,7 @@ export function ListingsTopBar({
           state={filters.state}
           area={filters.area}
           placeLabel={filters.place_label}
+          placeholder="Location: Lagos, Lekki, Abuja..."
           onSelect={(loc) =>
             onChange({
               ...filters,
@@ -223,17 +224,18 @@ export function ListingsTopBar({
           )}
         </button>
 
-        <div className="relative min-w-[160px] flex-1 sm:max-w-[220px]">
+        <div className="relative min-w-[160px] flex-1 sm:max-w-[230px]">
           <Search
             size={13}
-            className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-faint"
+            className="absolute top-1/2 left-3.5 -translate-y-1/2 text-ink-muted"
           />
           <input
             type="text"
             value={filters.q ?? ""}
             onChange={(e) => onChange({ ...filters, q: e.target.value || undefined })}
-            placeholder="Street, estate, keyword..."
-            className="h-10 w-full rounded-full border border-line bg-white pr-3 pl-9 text-xs text-ink placeholder:text-ink-faint focus:border-ink focus:outline-none"
+            placeholder="Keywords: pool, terrace, estate..."
+            aria-label="Filter by keywords"
+            className="h-10 w-full rounded-xl border border-line bg-stone/80 pr-3 pl-9 text-xs text-ink placeholder:text-ink-muted transition-colors focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15 focus:outline-none"
           />
         </div>
 
@@ -304,13 +306,13 @@ export function ListingsTopBar({
 
       {/* Row 3: Active Filter Chips + Swap/Fuzzy Notices */}
       {chips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {chips.map((chip) => (
             <button
               key={chip.key}
               type="button"
               onClick={chip.clear}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-stone/70 px-3 py-1 text-xs font-medium capitalize text-ink hover:bg-stone"
+              className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-stone/70 px-3 py-1 text-xs font-medium capitalize text-ink hover:bg-stone"
             >
               <span>{chip.label}</span>
               <X size={11} />
@@ -319,7 +321,7 @@ export function ListingsTopBar({
           <button
             type="button"
             onClick={onReset}
-            className="px-2 text-xs font-semibold text-ink underline"
+            className="shrink-0 whitespace-nowrap px-2 text-xs font-semibold text-ink underline"
           >
             Clear all
           </button>

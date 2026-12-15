@@ -224,7 +224,16 @@ export function AdminBuyerLedgerPage() {
       {loading ? (
         <div className="skeleton-shimmer h-56 rounded-2xl" />
       ) : (
-        <BuyerLedgerTable transactions={visibleTransactions} onSelect={setSelectedTxn} />
+        <BuyerLedgerTable
+          transactions={visibleTransactions}
+          onSelect={setSelectedTxn}
+          onResetFilters={
+            Object.values(filters).some((v) => Boolean(v))
+              ? () => setFilters(INITIAL_FILTERS)
+              : undefined
+          }
+          onRecordOffline={() => setRecordOpen(true)}
+        />
       )}
 
       <TransactionDetailDrawer

@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  TrendingUp,
   UserCheck,
   Users,
   X,
@@ -84,7 +85,9 @@ const NAV_SECTIONS: NavSection[] = [
     heading: "Deals",
     items: [
       { label: "Offers & Viewings", to: "/studio/deals", icon: CalendarCheck, permission: "dashboard.uploader", hideForAdmin: true },
+      { label: "Sales Funnel", to: "/studio/funnel", icon: TrendingUp, permission: "dashboard.uploader", hideForAdmin: true },
       { label: "Buyer Ledger", to: "/admin/ledger", icon: ReceiptText, permission: "transactions.view_all", badge: "payments" },
+      { label: "Sales Funnel", to: "/admin/funnel", icon: TrendingUp, permission: "dashboard.admin" },
     ],
   },
   {
@@ -110,6 +113,7 @@ const NAV_SECTIONS: NavSection[] = [
       { label: "My Listings", to: "/studio/properties", icon: Building2, permission: "dashboard.uploader", end: true },
       { label: "New Draft", to: "/studio/properties/new", icon: FilePlus2, permission: "properties.create_draft" },
       { label: "Offers & Viewings", to: "/studio/deals", icon: CalendarCheck, permission: "dashboard.uploader" },
+      { label: "Sales Funnel", to: "/studio/funnel", icon: TrendingUp, permission: "dashboard.uploader" },
     ],
   },
   {

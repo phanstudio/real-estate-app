@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Calendar, Check, Clock, Flag, HandCoins, Star, X } from "lucide-react";
-import { CurrencyInput, GlassBentoCard, Modal, PageHeader, StatusPill } from "../../components/ui";
+import { Link } from "react-router-dom";
+import { CurrencyInput, EmptyState, GlassBentoCard, Modal, PageHeader, StatusPill } from "../../components/ui";
 import { MarkOfferPaidModal } from "../../features/deals";
 import { inspectionsApi, offersApi, reviewsApi, type ReviewItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
@@ -64,7 +65,22 @@ export function StudioDealsPage() {
       <GlassBentoCard title={`Incoming Customer Offers (${offers.length})`} icon={<HandCoins size={15} />}>
         <div className="space-y-3">
           {offers.length === 0 ? (
-            <p className="text-xs text-ink-muted">No customer offers received yet.</p>
+            <EmptyState
+              compact
+              variant="deals"
+              title="No customer offers received yet"
+              description="When buyers or tenants submit an offer or reservation on your live listings, you can accept or counter here."
+              action={
+                <Link to="/studio/properties" className="btn-primary px-4 py-2 text-xs">
+                  View My Listings
+                </Link>
+              }
+              secondaryAction={
+                <Link to="/messages" className="btn-tertiary px-4 py-2 text-xs">
+                  Open Messages
+                </Link>
+              }
+            />
           ) : (
             <>
               {offers.slice(0, sectionLimits.offers).map((offer) => (
@@ -84,7 +100,16 @@ export function StudioDealsPage() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-sm font-medium text-ink">{offer.property?.title}</p>
+                  {offer.property?.slug ? (
+                    <Link
+                      to={`/properties/${offer.property.slug}`}
+                      className="mt-1 inline-block text-sm font-medium text-ink hover:text-brand hover:underline"
+                    >
+                      {offer.property.title}
+                    </Link>
+                  ) : (
+                    <p className="mt-1 text-sm font-medium text-ink">{offer.property?.title}</p>
+                  )}
                   <p className="text-xs text-ink-muted">
                     Customer: {offer.customer?.name} ({offer.customer?.phone || offer.customer?.email})
                   </p>
@@ -225,7 +250,22 @@ export function StudioDealsPage() {
       <GlassBentoCard title={`Scheduled Inspections (${inspections.length})`} icon={<Calendar size={15} />}>
         <div className="space-y-3">
           {inspections.length === 0 ? (
-            <p className="text-xs text-ink-muted">No inspections scheduled.</p>
+            <EmptyState
+              compact
+              variant="calendar"
+              title="No inspections scheduled"
+              description="Requested in-person and video viewings from prospective customers will appear here."
+              action={
+                <Link to="/studio/properties" className="btn-primary px-4 py-2 text-xs">
+                  View My Listings
+                </Link>
+              }
+              secondaryAction={
+                <Link to="/studio/properties/new" className="btn-tertiary px-4 py-2 text-xs">
+                  New Listing Draft
+                </Link>
+              }
+            />
           ) : (
             <>
               {inspections.slice(0, sectionLimits.inspections).map((insp) => {
@@ -251,7 +291,16 @@ export function StudioDealsPage() {
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-sm font-medium text-ink">{insp.property?.title}</p>
+                  {insp.property?.slug ? (
+                    <Link
+                      to={`/properties/${insp.property.slug}`}
+                      className="mt-1 inline-block text-sm font-medium text-ink hover:text-brand hover:underline"
+                    >
+                      {insp.property.title}
+                    </Link>
+                  ) : (
+                    <p className="mt-1 text-sm font-medium text-ink">{insp.property?.title}</p>
+                  )}
                   <p className="text-xs text-ink-muted">
                     Visitor: {insp.customer?.name} · Mode: {insp.mode.replace("_", " ")}
                   </p>
@@ -375,7 +424,17 @@ export function StudioDealsPage() {
       <GlassBentoCard title={`My Published Reviews (${agentReviews.length})`} icon={<Star size={15} />}>
         <div className="space-y-3">
           {agentReviews.length === 0 ? (
-            <p className="text-xs text-ink-muted">No published customer reviews yet.</p>
+            <EmptyState
+              compact
+              variant="notifications"
+              title="No published customer reviews yet"
+              description="After a customer completes a viewing or closes a deal, their verified rating appears here."
+              action={
+                <Link to="/studio/properties" className="btn-tertiary px-4 py-2 text-xs">
+                  View My Listings
+                </Link>
+              }
+            />
           ) : (
             <>
               {agentReviews.slice(0, sectionLimits.reviews).map((rev) => (
@@ -388,7 +447,16 @@ export function StudioDealsPage() {
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
                       <Star size={12} className="fill-amber-400 text-amber-400" /> {rev.rating}.0
                     </span>
-                    <span className="text-xs font-medium text-ink">{rev.property?.title}</span>
+                    {rev.property?.slug ? (
+                      <Link
+                        to={`/properties/${rev.property.slug}`}
+                        className="text-xs font-medium text-ink hover:text-brand hover:underline"
+                      >
+                        {rev.property.title}
+                      </Link>
+                    ) : (
+                      <span className="text-xs font-medium text-ink">{rev.property?.title}</span>
+                    )}
                   </div>
                   <p className="mt-1 text-xs text-ink-muted">{rev.comment}</p>
                   {rev.tags && rev.tags.length > 0 && (

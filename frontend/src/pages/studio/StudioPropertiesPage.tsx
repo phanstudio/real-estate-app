@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Building2, Check, Clock, Edit3, ExternalLink, Plus, Send, ShieldAlert, Sparkles, Trash2, X } from "lucide-react";
+import { Check, Clock, Edit3, ExternalLink, Plus, Send, ShieldAlert, Sparkles, Trash2, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Combobox, EmptyState, GlassBentoCard, Modal, NairaPrice, PageHeader, PaginationBar, StatusPill, TitleBadge, type ComboboxOption } from "../../components/ui";
 import { propertiesApi } from "../../lib/api";
+import { useAuth } from "../../lib/auth-context";
 import { formatDate } from "../../lib/format";
 import { getPropertyCoverThumb } from "../../lib/media";
 import type { Property } from "../../types";
@@ -22,12 +23,14 @@ const STATUS_OPTIONS: ComboboxOption[] = [
 const STUDIO_PAGE_SIZE = 15;
 
 export function StudioPropertiesPage() {
+  const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const statusFilter = searchParams.get("status") ?? "";
   const [page, setPage] = useState(1);
   const [hasNext, setHasNext] = useState(false);
   const [items, setItems] = useState<Property[]>([]);
   const [incomingLinks, setIncomingLinks] = useState<Property[]>([]);
+  const [incomingAgentLinks, setIncomingAgentLinks] = useState<Property[]>([]);
   const [promoteTarget, setPromoteTarget] = useState<Property | null>(null);
   const [promoteBusy, setPromoteBusy] = useState(false);
   const [promoteError, setPromoteError] = useState("");
@@ -50,6 +53,10 @@ export function StudioPropertiesPage() {
     propertiesApi
       .listIncomingLandlordLinks()
       .then(setIncomingLinks)
+      .catch(() => {});
+    propertiesApi
+      .listIncomingAgentLinks()
+      .then(setIncomingAgentLinks)
       .catch(() => {});
   }
 
@@ -194,11 +201,106 @@ export function StudioPropertiesPage() {
         </div>
       )}
 
+      {incomingAgentLinks.length > 0 && (
+        <div className="space-y-2.5 rounded-2xl border border-emerald-300 bg-emerald-50/70 p-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-emerald-950">
+            <ShieldAlert size={15} className="text-emerald-700" />
+            <span>Incoming Agent Representation Requests ({incomingAgentLinks.length})</span>
+          </div>
+          <p className="text-xs text-emerald-900">
+            A property owner requested to assign you as the licensed agent. Accept only if you have agreed to market this listing.
+          </p>
+          <div className="space-y-2">
+            {incomingAgentLinks.map((reqProp) => (
+              <div
+                key={reqProp.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-white px-4 py-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <p className="font-semibold text-ink">{reqProp.title}</p>
+                  <p className="text-ink-muted">
+                    Requested by {reqProp.creator?.name || "Landlord"} · {reqProp.area || reqProp.city}, {reqProp.state}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={respondingLinkId === reqProp.id}
+                    onClick={async () => {
+                      setRespondingLinkId(reqProp.id);
+                      try {
+                        await propertiesApi.respondAgentLink(reqProp.id, { decision: "approve" });
+                        load();
+                      } catch (err) {
+                        setActionError(err instanceof Error ? err.message : "Could not accept assignment");
+                      } finally {
+                        setRespondingLinkId(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+                  >
+                    <Check size={12} /> Accept Representation
+                  </button>
+                  <button
+                    type="button"
+                    disabled={respondingLinkId === reqProp.id}
+                    onClick={async () => {
+                      setRespondingLinkId(reqProp.id);
+                      try {
+                        await propertiesApi.respondAgentLink(reqProp.id, { decision: "reject" });
+                        load();
+                      } catch (err) {
+                        setActionError(err instanceof Error ? err.message : "Could not decline assignment");
+                      } finally {
+                        setRespondingLinkId(null);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-1.5 font-semibold text-danger hover:bg-red-50 disabled:opacity-50"
+                  >
+                    <X size={12} /> Decline
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {items.length === 0 ? (
         <EmptyState
-          icon={<Building2 size={20} />}
-          title="No listings in this view"
-          description="Create a new property draft and submit it to the Admin review pipeline."
+          variant="listings"
+          title={statusFilter ? "No listings in this stage" : "No listings yet"}
+          description={
+            statusFilter
+              ? "Switch back to all listings or start a new property draft."
+              : "Create a new property draft and submit it to the Admin review pipeline."
+          }
+          action={
+            statusFilter ? (
+              <button
+                type="button"
+                onClick={() => setSearchParams({})}
+                className="btn-primary px-4 py-2 text-xs"
+              >
+                Show All Listings
+              </button>
+            ) : (
+              <Link to="/studio/properties/new" className="btn-primary px-4 py-2 text-xs">
+                <Plus size={14} /> Create First Listing
+              </Link>
+            )
+          }
+          secondaryAction={
+            statusFilter ? (
+              <Link to="/studio/properties/new" className="btn-tertiary px-4 py-2 text-xs">
+                New Property Draft
+              </Link>
+            ) : !user?.is_verified_partner ? (
+              <Link to="/studio/kyc" className="btn-tertiary px-4 py-2 text-xs">
+                Verify Identity
+              </Link>
+            ) : undefined
+          }
         />
       ) : (
         <div className="space-y-3">
@@ -232,6 +334,11 @@ export function StudioPropertiesPage() {
                       )}
                       {prop.landlord_id && prop.landlord_link_status === "pending_approval" && (
                         <StatusPill status="pending_approval" />
+                      )}
+                      {prop.agent_id && prop.agent_link_status === "pending_approval" && (
+                        <span className="rounded-full border border-amber-300 bg-amber-50 px-2.5 py-0.5 text-[11px] font-medium text-amber-800">
+                          Agent Acceptance Pending
+                        </span>
                       )}
                       <TitleBadge
                         docType={prop.title_document_type}

@@ -20,6 +20,7 @@ export type TierPaymentStatus = "not_required" | "pending_payment" | "paid" | "f
 export type FeeMode = "percent" | "fixed";
 export type InspectionPolicyMode = "optional" | "required" | "disabled";
 export type LandlordLinkStatus = "none" | "pending_approval" | "approved" | "rejected";
+export type AgentLinkStatus = "none" | "pending_approval" | "approved" | "rejected";
 
 export interface PropertyPhoto {
   url: string;
@@ -99,6 +100,9 @@ export interface Property {
   landlord_mandate_url?: string | null;
   landlord_link_requested_by_id?: string | null;
   landlord_link_decided_at?: string | null;
+  agent_link_status?: AgentLinkStatus;
+  agent_link_requested_by_id?: string | null;
+  agent_link_decided_at?: string | null;
   status: PropertyStatus;
   review_notes?: string | null;
   reviewed_by_id?: string | null;

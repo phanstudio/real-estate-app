@@ -141,14 +141,14 @@ export function HeroSearchBar() {
   }
 
   return (
-    <form onSubmit={handleSearch} className="w-full max-w-5xl">
-      {/* Compact mobile summary pill */}
+    <form onSubmit={handleSearch} className="w-full max-w-4xl text-left">
+      {/* Compact Airbnb-style mobile search pill */}
       {!mobileExpanded && (
-        <div className="flex items-center gap-2 rounded-2xl border border-line bg-white py-2.5 pr-2.5 pl-4 shadow-lg sm:hidden">
+        <div className="flex items-center gap-2 rounded-full border border-line bg-white py-2 pr-2 pl-5 shadow-(--shadow-elevated) sm:hidden">
           <button
             type="button"
             onClick={() => setMobileExpanded(true)}
-            className="min-w-0 flex-1 text-left"
+            className="min-w-0 flex-1 py-1 text-left"
           >
             <span className="block truncate text-sm font-semibold text-ink">{whereSummary}</span>
             <span className="block truncate text-xs text-ink-muted">
@@ -158,23 +158,59 @@ export function HeroSearchBar() {
           <button
             type="submit"
             aria-label="Search properties"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand text-white transition-colors hover:bg-brand-hover"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand text-white transition-colors hover:bg-brand-hover"
           >
             <Search size={17} />
           </button>
         </div>
       )}
 
-      {/* Unified desktop + expanded mobile search surface */}
+      {/* Centered category switcher */}
+      <div className={cn("mb-3 justify-center", mobileExpanded ? "hidden sm:flex" : "hidden sm:flex")}>
+        <div
+          className="inline-flex items-center gap-1 rounded-full border border-white/30 bg-white/95 p-1 shadow-xs backdrop-blur-xs"
+          role="tablist"
+          aria-label="Listing category"
+        >
+          {TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={listingType === tab.value}
+              onClick={() => {
+                setListingType(tab.value);
+                setMaxPrice("");
+              }}
+              className={cn(
+                "min-h-9 rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-150",
+                listingType === tab.value
+                  ? "bg-brand text-white shadow-xs"
+                  : "text-ink-muted hover:bg-white hover:text-ink",
+              )}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Unified desktop pill + expanded mobile filter card */}
       <div
         className={cn(
-          "overflow-visible rounded-2xl border border-line bg-white shadow-xl",
-          mobileExpanded ? "block" : "hidden sm:block",
+          "overflow-visible border border-line bg-white shadow-(--shadow-elevated)",
+          mobileExpanded
+            ? "rounded-3xl block sm:rounded-full"
+            : "hidden rounded-full sm:block",
         )}
       >
-        {/* Top segmented bar */}
-        <div className="flex items-center justify-between border-b border-line bg-stone/70 px-4 py-2.5 rounded-t-2xl">
-          <div className="inline-flex flex-wrap items-center gap-1" role="tablist" aria-label="Listing category">
+        {/* Mobile header & category pills */}
+        <div className="flex items-center justify-between gap-2 rounded-t-3xl border-b border-line bg-stone/70 px-4 py-2.5 sm:hidden">
+          <div
+            className="no-scrollbar inline-flex max-w-full items-center gap-1 overflow-x-auto"
+            role="tablist"
+            aria-label="Listing category mobile"
+          >
             {TABS.map((tab) => (
               <button
                 key={tab.value}
@@ -186,9 +222,9 @@ export function HeroSearchBar() {
                   setMaxPrice("");
                 }}
                 className={cn(
-                  "rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors",
+                  "min-h-9 shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold transition-colors",
                   listingType === tab.value
-                    ? "bg-brand text-white shadow-xs"
+                    ? "bg-brand text-white"
                     : "text-ink-muted hover:bg-white hover:text-ink",
                 )}
               >
@@ -200,17 +236,17 @@ export function HeroSearchBar() {
             type="button"
             onClick={() => setMobileExpanded(false)}
             aria-label="Collapse search bar"
-            className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-white text-ink-muted hover:text-ink sm:hidden"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-ink-muted hover:text-ink"
           >
             <X size={15} />
           </button>
         </div>
 
-        {/* Aligned fields row */}
-        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-end lg:gap-0 lg:divide-x lg:divide-line lg:p-3">
+        {/* Floating segmented search bar */}
+        <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12 lg:items-center lg:gap-0 lg:divide-x lg:divide-line lg:p-2 lg:pl-3">
           <div className="lg:col-span-5 lg:pr-3">
-            <span className="mb-1.5 block text-xs font-medium text-ink-muted">
-              Location
+            <span className="mb-1 block px-1 text-[11px] font-semibold text-ink-muted sm:hidden">
+              Where
             </span>
             <UnifiedWhereInput
               state={selectedState}
@@ -231,7 +267,7 @@ export function HeroSearchBar() {
 
           <div className="lg:col-span-3 lg:px-3">
             <Combobox
-              label="Property type"
+              label="Type"
               options={propertyTypeOptions}
               value={propertyType}
               onChange={setPropertyType}
@@ -243,7 +279,7 @@ export function HeroSearchBar() {
 
           <div className="lg:col-span-2 lg:px-3">
             <Combobox
-              label="Max budget (₦)"
+              label="Max budget"
               options={priceOptions}
               value={maxPrice}
               onChange={setMaxPrice}
@@ -256,7 +292,7 @@ export function HeroSearchBar() {
           <div className="lg:col-span-2 lg:pl-3">
             <button
               type="submit"
-              className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover"
             >
               <Search size={15} /> Search
             </button>
@@ -264,17 +300,16 @@ export function HeroSearchBar() {
         </div>
       </div>
 
-      {/* High-contrast quick area controls */}
-      <div className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
+      {/* High-contrast daylight quick destination pills */}
+      <div className="mt-3.5 flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar sm:flex-wrap sm:justify-center sm:overflow-visible sm:pb-0">
         <button
           type="button"
           onClick={handleNearMe}
           disabled={locating}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/25 bg-ink/85 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-ink disabled:opacity-60"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-line bg-white/95 px-3.5 py-1.5 text-xs font-medium text-ink shadow-xs transition-colors hover:border-line-strong hover:bg-stone disabled:opacity-60"
         >
-          <LocateFixed size={13} /> {locating ? "Finding nearby..." : "Near me"}
+          <LocateFixed size={13} className="text-brand" /> {locating ? "Finding nearby..." : "Near me"}
         </button>
-        <span className="shrink-0 text-xs font-medium text-white/90">Popular:</span>
         {popularAreas.slice(0, 5).map((item) => (
           <button
             key={item.area}
@@ -289,13 +324,13 @@ export function HeroSearchBar() {
                 `/properties?listing_type=${encodeURIComponent(listingType)}&state=${encodeURIComponent(item.state)}&area=${encodeURIComponent(item.area)}`,
               );
             }}
-            className="shrink-0 rounded-lg border border-white/25 bg-black/55 px-3 py-2 text-xs font-medium text-white transition-colors hover:bg-black/75"
+            className="min-h-9 shrink-0 rounded-full border border-line bg-white/95 px-3.5 py-1.5 text-xs font-medium text-ink-muted shadow-xs transition-colors hover:border-line-strong hover:bg-stone hover:text-ink"
           >
             {item.area}
           </button>
         ))}
         {nearMeNote && (
-          <span className="rounded-lg bg-white px-3 py-1.5 text-xs font-medium text-ink shadow-xs">
+          <span className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink shadow-xs">
             {nearMeNote}
           </span>
         )}

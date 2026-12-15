@@ -34,6 +34,7 @@ import {
   saveUploaderPreference,
 } from "../../lib/property-inference";
 import type {
+  AgentLinkStatus,
   LandlordLinkStatus,
   ListingType,
   Property,
@@ -165,6 +166,8 @@ export function StudioPropertyEditorPage() {
   const [draftExpiresAt, setDraftExpiresAt] = useState<string | null>(null);
   const [landlordLinkStatus, setLandlordLinkStatus] = useState<LandlordLinkStatus>("none");
   const [initialLandlord, setInitialLandlord] = useState<UserSummary | null>(null);
+  const [agentLinkStatus, setAgentLinkStatus] = useState<AgentLinkStatus>("none");
+  const [initialAgent, setInitialAgent] = useState<UserSummary | null>(null);
   const [extendingDraft, setExtendingDraft] = useState(false);
   const [justSavedDraft, setJustSavedDraft] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -201,6 +204,8 @@ export function StudioPropertyEditorPage() {
       setDraftExpiresAt(prop.draft_expires_at ?? null);
       setLandlordLinkStatus(prop.landlord_link_status ?? "none");
       setInitialLandlord(prop.landlord ?? null);
+      setAgentLinkStatus(prop.agent_link_status ?? "none");
+      setInitialAgent(prop.agent ?? null);
       const serverForm: PropertyPayload = {
         title: prop.title,
         summary: prop.summary,
@@ -565,6 +570,9 @@ export function StudioPropertyEditorPage() {
         setHasPendingEdit(Boolean(updated.has_pending_edit));
         setDraftExpiresAt(updated.draft_expires_at ?? null);
         setLandlordLinkStatus(updated.landlord_link_status ?? "none");
+        setAgentLinkStatus(updated.agent_link_status ?? "none");
+        if (updated.landlord) setInitialLandlord(updated.landlord);
+        if (updated.agent) setInitialAgent(updated.agent);
         if (
           submitForReview &&
           ["draft", "changes_requested"].includes(updated.status)
@@ -855,17 +863,19 @@ export function StudioPropertyEditorPage() {
           lockedCoreTerms={lockedCoreTerms}
           landlordLinkStatus={landlordLinkStatus}
           initialLandlord={initialLandlord}
+          agentLinkStatus={agentLinkStatus}
+          initialAgent={initialAgent}
         />
       )}
 
       {/* Sticky bottom navigation bar */}
-      <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 px-4 py-3 shadow-elevated backdrop-blur-md">
+      <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/95 px-4 py-3 shadow-elevated backdrop-blur-md md:bottom-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             disabled={stepIndex === 0}
             onClick={() => setStepIndex((i) => Math.max(0, i - 1))}
-            className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-stone disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex min-h-10 items-center gap-1 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:bg-stone disabled:cursor-not-allowed disabled:opacity-40 sm:min-h-9"
           >
             <ChevronLeft size={14} /> Back
           </button>
@@ -878,7 +888,7 @@ export function StudioPropertyEditorPage() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50 sm:min-h-9"
           >
             <Save size={13} /> {saveButtonLabel}
           </button>
@@ -890,7 +900,7 @@ export function StudioPropertyEditorPage() {
                 setError("");
                 setStepIndex((i) => Math.min(WIZARD_STEPS.length - 1, i + 1));
               }}
-              className="inline-flex items-center gap-1 rounded-full bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover"
+              className="inline-flex min-h-10 items-center gap-1 rounded-full bg-brand px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-brand-hover sm:min-h-9"
             >
               Next: {nextStep.label} <ChevronRight size={14} />
             </button>
@@ -899,7 +909,7 @@ export function StudioPropertyEditorPage() {
               type="button"
               disabled={saving}
               onClick={() => void persist(true)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50 sm:min-h-9"
             >
               <Send size={13} /> Submit for Review
             </button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { AlertTriangle, MapPin, RotateCw } from "lucide-react";
+import { MapPin, RotateCw } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cn, formatNaira } from "../../lib/format";
 import {
@@ -125,7 +125,6 @@ export function PropertyMapView({
   const [activeProvider, setActiveProvider] = useState<MapProvider>(() =>
     resolveConfiguredMapProvider(),
   );
-  const [providerNotice, setProviderNotice] = useState<string>("");
   const [pendingBounds, setPendingBounds] = useState<MapBoundsBox | null>(null);
   const [autoMoveEnabled, setAutoMoveEnabled] = useState<boolean>(autoSearchOnMove);
 
@@ -236,7 +235,7 @@ export function PropertyMapView({
       tiles.on("tileerror", () => {
         tileErrors += 1;
         if (tileErrors >= 4 && !cancelled) {
-          onFallbackRef.current("Map failed to load - switched to list view.");
+          onFallbackRef.current("Map view isn't available right now. Showing list view instead.");
         }
       });
 
@@ -278,7 +277,6 @@ export function PropertyMapView({
     if (activeProvider === "google") {
       const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined;
       if (!apiKey) {
-        setProviderNotice("Google Maps key not set - using OpenStreetMap.");
         setActiveProvider("osm");
         return;
       }
@@ -306,14 +304,12 @@ export function PropertyMapView({
         })
         .catch(() => {
           if (!cancelled) {
-            setProviderNotice("Google Maps failed to load - switched to OpenStreetMap.");
             setActiveProvider("osm");
           }
         });
     } else if (activeProvider === "mapbox") {
       const token = getMapboxToken();
       if (!token) {
-        setProviderNotice("Mapbox token not set - using OpenStreetMap.");
         setActiveProvider("osm");
         return;
       }
@@ -367,7 +363,6 @@ export function PropertyMapView({
               msg.includes("unauthorized") ||
               msg.includes("access token");
             if (!cancelled && (!loaded || isAuthOrStyleFailure)) {
-              setProviderNotice("Mapbox unavailable - switched to OpenStreetMap.");
               setActiveProvider("osm");
             }
           });
@@ -411,7 +406,6 @@ export function PropertyMapView({
         })
         .catch(() => {
           if (!cancelled) {
-            setProviderNotice("Mapbox failed to load - switched to OpenStreetMap.");
             setActiveProvider("osm");
           }
         });
@@ -506,7 +500,7 @@ export function PropertyMapView({
         <p className="mt-2 text-sm font-medium text-ink">No map coordinates available for these results</p>
         <button
           type="button"
-          onClick={() => onFallbackToList("Switched to list view.")}
+          onClick={() => onFallbackToList("")}
           className="mt-3 rounded-full bg-brand px-4 py-2 text-xs font-medium text-white hover:bg-brand-hover"
         >
           Return to List View
@@ -517,11 +511,6 @@ export function PropertyMapView({
 
   return (
     <div className={cn("flex flex-col", rounded ? "space-y-3" : "h-full")}>
-      {providerNotice && (
-        <div className="flex items-center gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs text-amber-900">
-          <AlertTriangle size={14} /> {providerNotice}
-        </div>
-      )}
       <div
         className={cn(
           "relative overflow-hidden bg-stone",

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Search, ShieldCheck, Sliders, Star, UserX } from "lucide-react";
-import { CurrencyInput, Drawer, PageHeader, PaginationBar, SegmentedControl, StatusPill } from "../../components/ui";
+import { CurrencyInput, Drawer, EmptyState, PageHeader, PaginationBar, SegmentedControl, StatusPill } from "../../components/ui";
 import { opsApi, paymentsApi, reviewsApi, usersApi, type AgentOpsRecord, type OpsQueueCounts, type OpsReviewCase, type OpsSettings, type ReviewItem } from "../../lib/api";
 import { cn, formatDateTime, formatNaira } from "../../lib/format";
 import type { ReconciliationPayment } from "../../types";
@@ -316,20 +316,7 @@ export function AdminOpsQueuePage() {
 
   return (
     <div className="space-y-4 sm:space-y-6">
-      <PageHeader
-        title="Ops Review Queue"
-        description={rulesSummary}
-        actions={
-          <button
-            type="button"
-            onClick={() => settings && setSettingsDraft({ ...settings })}
-            disabled={!settings}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-2 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50"
-          >
-            <Sliders size={14} /> Flagging rules
-          </button>
-        }
-      />
+      <PageHeader title="Ops Review Queue" description={rulesSummary} />
 
       {toast && (
         <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
@@ -343,69 +330,81 @@ export function AdminOpsQueuePage() {
       )}
 
       <section className="dash-card min-w-0">
-        <div className="flex flex-col gap-3 border-b border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-          <SegmentedControl<Tab>
-            ariaLabel="Queue"
-            value={tab}
-            onChange={switchTab}
-            options={[
-              { value: "cases", label: `Agent cases${counts ? ` · ${counts.cases_open}` : ""}` },
-              { value: "reviews", label: `Reviews${counts ? ` · ${needsActionReviews}` : ""}` },
-              {
-                value: "reconciliation",
-                label: `Reconciliation${counts ? ` · ${flaggedPaymentsCount}` : ""}`,
-              },
-            ]}
-            className="self-start"
-          />
-          <div className="-mx-1 overflow-x-auto px-1">
-            {tab === "cases" ? (
-              <SegmentedControl<CaseFilter>
-                ariaLabel="Case status"
-                value={caseFilter}
-                onChange={(v) => {
-                  setCaseFilter(v);
-                  setPage(1);
-                }}
-                options={caseFilterOptions}
-              />
-            ) : tab === "reviews" ? (
-              <SegmentedControl<ReviewFilter>
-                ariaLabel="Review status"
-                value={reviewFilter}
-                onChange={(v) => {
-                  setReviewFilter(v);
-                  setPage(1);
-                }}
-                options={reviewFilterOptions}
-              />
-            ) : (
-              <SegmentedControl<ReconciliationFilter>
-                ariaLabel="Reconciliation status"
-                value={reconFilter}
-                onChange={(v) => {
-                  setReconFilter(v);
-                  setPage(1);
-                }}
-                options={[
-                  { value: "flagged", label: `Flagged${counts ? ` ${flaggedPaymentsCount}` : ""}` },
-                  {
-                    value: "resolved",
-                    label: `Resolved${counts?.payments_resolved_reconciliation !== undefined ? ` ${counts.payments_resolved_reconciliation}` : ""}`,
-                  },
-                  {
-                    value: "all",
-                    label: `All${counts?.payments_all_reconciliation !== undefined ? ` ${counts.payments_all_reconciliation}` : ""}`,
-                  },
-                ]}
-              />
-            )}
+        <div className="flex flex-col gap-3 border-b border-line px-4 py-3 lg:flex-row lg:items-center lg:justify-between sm:px-5">
+          <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
+            <SegmentedControl<Tab>
+              ariaLabel="Queue"
+              value={tab}
+              onChange={switchTab}
+              options={[
+                { value: "cases", label: `Agent cases${counts ? ` · ${counts.cases_open}` : ""}` },
+                { value: "reviews", label: `Reviews${counts ? ` · ${needsActionReviews}` : ""}` },
+                {
+                  value: "reconciliation",
+                  label: `Reconciliation${counts ? ` · ${flaggedPaymentsCount}` : ""}`,
+                },
+              ]}
+              className="self-start"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="no-scrollbar -mx-1 overflow-x-auto px-1">
+              {tab === "cases" ? (
+                <SegmentedControl<CaseFilter>
+                  ariaLabel="Case status"
+                  value={caseFilter}
+                  onChange={(v) => {
+                    setCaseFilter(v);
+                    setPage(1);
+                  }}
+                  options={caseFilterOptions}
+                />
+              ) : tab === "reviews" ? (
+                <SegmentedControl<ReviewFilter>
+                  ariaLabel="Review status"
+                  value={reviewFilter}
+                  onChange={(v) => {
+                    setReviewFilter(v);
+                    setPage(1);
+                  }}
+                  options={reviewFilterOptions}
+                />
+              ) : (
+                <SegmentedControl<ReconciliationFilter>
+                  ariaLabel="Reconciliation status"
+                  value={reconFilter}
+                  onChange={(v) => {
+                    setReconFilter(v);
+                    setPage(1);
+                  }}
+                  options={[
+                    { value: "flagged", label: `Flagged${counts ? ` ${flaggedPaymentsCount}` : ""}` },
+                    {
+                      value: "resolved",
+                      label: `Resolved${counts?.payments_resolved_reconciliation !== undefined ? ` ${counts.payments_resolved_reconciliation}` : ""}`,
+                    },
+                    {
+                      value: "all",
+                      label: `All${counts?.payments_all_reconciliation !== undefined ? ` ${counts.payments_all_reconciliation}` : ""}`,
+                    },
+                  ]}
+                />
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => settings && setSettingsDraft({ ...settings })}
+              disabled={!settings}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50"
+            >
+              <Sliders size={14} /> Flagging rules
+            </button>
           </div>
         </div>
 
         {tab === "cases" && (
           <div className="flex flex-wrap items-center gap-2 border-b border-line bg-stone/30 px-4 py-2.5 sm:px-5">
-            <div className="relative min-w-[200px] flex-1">
+            <div className="relative w-full min-w-0 sm:min-w-[200px] sm:flex-1">
               <Search size={13} className="absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
               <input
                 type="search"
@@ -437,19 +436,78 @@ export function AdminOpsQueuePage() {
 
         <div className={cn("p-3 sm:p-4 transition-opacity", loading && "opacity-60")}>
           {!loading && rowsShown === 0 ? (
-            <p className="px-1 py-8 text-center text-sm text-ink-muted">
-              {tab === "cases"
-                ? caseFilter === "open"
-                  ? "No open cases. You're all caught up."
-                  : "No cases here."
-                : tab === "reviews"
-                  ? reviewFilter === ""
-                    ? "No reviews waiting for a decision."
-                    : "No reviews here."
-                  : reconFilter === "flagged"
-                    ? "No payments flagged for reconciliation."
-                    : "No reconciliation records here."}
-            </p>
+            <EmptyState
+              compact
+              variant="queue"
+              className="border-0"
+              title={
+                tab === "cases"
+                  ? caseFilter === "open"
+                    ? "No open agent cases"
+                    : "No agent cases match these filters"
+                  : tab === "reviews"
+                    ? reviewFilter === ""
+                      ? "No reviews awaiting a decision"
+                      : "No reviews in this filter"
+                    : reconFilter === "flagged"
+                      ? "No payments flagged for reconciliation"
+                      : "No reconciliation records match"
+              }
+              description={
+                tab === "cases"
+                  ? "View all resolved and historical cases or return to the admin overview."
+                  : tab === "reviews"
+                    ? "Switch to all review statuses to inspect published or moderated ratings."
+                    : "All payment gateway settlements are currently reconciled."
+              }
+              action={
+                tab === "cases" && (caseFilter !== "all" || caseQuery || caseTrigger) ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCaseFilter("all");
+                      setCaseQuery("");
+                      setCaseTrigger("");
+                      setPage(1);
+                    }}
+                    className="btn-primary px-4 py-2 text-xs"
+                  >
+                    Show All Cases
+                  </button>
+                ) : tab === "reviews" && reviewFilter !== "published" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReviewFilter("published");
+                      setPage(1);
+                    }}
+                    className="btn-primary px-4 py-2 text-xs"
+                  >
+                    View Published Reviews
+                  </button>
+                ) : tab === "reconciliation" && reconFilter !== "all" ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReconFilter("all");
+                      setPage(1);
+                    }}
+                    className="btn-primary px-4 py-2 text-xs"
+                  >
+                    Show All Records
+                  </button>
+                ) : (
+                  <Link to="/admin" className="btn-primary px-4 py-2 text-xs">
+                    Admin Overview
+                  </Link>
+                )
+              }
+              secondaryAction={
+                <Link to="/admin/review-queue" className="btn-tertiary px-4 py-2 text-xs">
+                  Listings Review Queue
+                </Link>
+              }
+            />
           ) : tab === "cases" ? (
             <ul className="grid gap-3 xl:grid-cols-2">
               {cases.map((c) => (

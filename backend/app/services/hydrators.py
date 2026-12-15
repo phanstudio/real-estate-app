@@ -127,6 +127,7 @@ def build_property_read(
     prop: Property,
     users: Dict[str, User],
     saved_ids: Optional[Set[str]] = None,
+    include_internal: bool = False,
 ) -> PropertyRead:
     total_initial = (
         prop.price_ngn
@@ -142,6 +143,18 @@ def build_property_read(
     gallery = _resolve_gallery(prop)
     images = [p.url for p in gallery] if gallery else (prop.images or [])
     cover_thumbnail = gallery[0].thumbnail_url or gallery[0].url if gallery else None
+
+    raw_ll_status = getattr(prop, "landlord_link_status", "none") or "none"
+    raw_ag_status = getattr(prop, "agent_link_status", "none") or "none"
+    expose_landlord = bool(prop.landlord_id) and (
+        include_internal or raw_ll_status in {"approved", "none"}
+    )
+    expose_agent = bool(prop.agent_id) and (
+        include_internal or raw_ag_status in {"approved", "none"}
+    )
+    effective_landlord_id = prop.landlord_id if expose_landlord else None
+    effective_agent_id = prop.agent_id if expose_agent else None
+
     return PropertyRead(
         id=prop.id,
         slug=prop.slug,
@@ -197,28 +210,31 @@ def build_property_read(
         tier_payment_reference=prop.tier_payment_reference,
         featured_until=prop.featured_until,
         created_by_id=prop.created_by_id,
-        landlord_id=prop.landlord_id,
-        agent_id=prop.agent_id,
-        landlord_link_status=getattr(prop, "landlord_link_status", "none") or "none",
-        landlord_mandate_url=getattr(prop, "landlord_mandate_url", None),
-        landlord_link_requested_by_id=getattr(prop, "landlord_link_requested_by_id", None),
-        landlord_link_decided_at=getattr(prop, "landlord_link_decided_at", None),
+        landlord_id=effective_landlord_id,
+        agent_id=effective_agent_id,
+        landlord_link_status=raw_ll_status if include_internal else (raw_ll_status if expose_landlord else "none"),
+        landlord_mandate_url=getattr(prop, "landlord_mandate_url", None) if include_internal else None,
+        landlord_link_requested_by_id=getattr(prop, "landlord_link_requested_by_id", None) if include_internal else None,
+        landlord_link_decided_at=getattr(prop, "landlord_link_decided_at", None) if include_internal else None,
+        agent_link_status=raw_ag_status if include_internal else (raw_ag_status if expose_agent else "none"),
+        agent_link_requested_by_id=getattr(prop, "agent_link_requested_by_id", None) if include_internal else None,
+        agent_link_decided_at=getattr(prop, "agent_link_decided_at", None) if include_internal else None,
         status=prop.status,
-        review_notes=prop.review_notes,
-        reviewed_by_id=prop.reviewed_by_id,
-        reviewed_at=prop.reviewed_at,
+        review_notes=prop.review_notes if include_internal else None,
+        reviewed_by_id=prop.reviewed_by_id if include_internal else None,
+        reviewed_at=prop.reviewed_at if include_internal else None,
         submitted_at=prop.submitted_at,
         published_at=prop.published_at,
-        has_pending_edit=bool(getattr(prop, "has_pending_edit", False)),
-        pending_edit_json=getattr(prop, "pending_edit_json", None),
-        draft_expires_at=getattr(prop, "draft_expires_at", None),
+        has_pending_edit=bool(getattr(prop, "has_pending_edit", False)) if include_internal else False,
+        pending_edit_json=getattr(prop, "pending_edit_json", None) if include_internal else None,
+        draft_expires_at=getattr(prop, "draft_expires_at", None) if include_internal else None,
         is_featured=prop.is_featured,
         views_count=prop.views_count,
         created_at=prop.created_at,
         updated_at=prop.updated_at,
         creator=to_user_public_profile(users.get(prop.created_by_id)),
-        landlord=to_user_public_profile(users.get(prop.landlord_id) if prop.landlord_id else None),
-        agent=to_user_public_profile(users.get(prop.agent_id) if prop.agent_id else None),
+        landlord=to_user_public_profile(users.get(effective_landlord_id) if effective_landlord_id else None),
+        agent=to_user_public_profile(users.get(effective_agent_id) if effective_agent_id else None),
         is_saved=(prop.id in saved_ids) if saved_ids else False,
     )
 
@@ -236,13 +252,14 @@ def hydrate_properties(
     session: Session,
     props: list[Property],
     current_user_id: Optional[str] = None,
+    include_internal: bool = False,
 ) -> list[PropertyRead]:
     uid_set = set()
     for p in props:
         uid_set.update([p.created_by_id, p.landlord_id, p.agent_id])
     users = load_users_map(session, uid_set)
     saved_ids = _load_saved_ids(session, current_user_id)
-    return [build_property_read(p, users, saved_ids) for p in props]
+    return [build_property_read(p, users, saved_ids, include_internal=include_internal) for p in props]
 
 
 def hydrate_property_detail(
@@ -264,7 +281,7 @@ def hydrate_property_detail(
     uid_set.update(log.actor_id for log in logs)
     users = load_users_map(session, uid_set)
     saved_ids = _load_saved_ids(session, current_user_id)
-    base = build_property_read(prop, users, saved_ids)
+    base = build_property_read(prop, users, saved_ids, include_internal=include_internal)
     if not include_internal:
         base.review_notes = None
     log_reads = [

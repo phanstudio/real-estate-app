@@ -38,9 +38,16 @@ export function ReviewInspectorPane({ property, onReviewed }: ReviewInspectorPan
     ? resolveMediaUrl(property.title_document_url) ?? property.title_document_url
     : null;
   const hasTitleDoc = Boolean(titleDocResolved);
-  const pendingDiffEntries = property.has_pending_edit && property.pending_edit_json
-    ? Object.entries(property.pending_edit_json)
-    : [];
+  const isReviewingPendingEdit = Boolean(
+    property.has_pending_edit && (property.status === "published" || property.status === "reserved"),
+  );
+  const pendingDiffEntries =
+    property.has_pending_edit && property.pending_edit_json
+      ? Object.entries(property.pending_edit_json).filter(([field, nextVal]) => {
+          const currentVal = (property as unknown as Record<string, unknown>)[field];
+          return JSON.stringify(currentVal ?? null) !== JSON.stringify(nextVal ?? null);
+        })
+      : [];
 
   async function submitDecision(decision: "approve" | "request_changes" | "reject") {
     if ((decision === "request_changes" || decision === "reject") && !notes.trim()) {
@@ -120,7 +127,7 @@ export function ReviewInspectorPane({ property, onReviewed }: ReviewInspectorPan
       </div>
 
       {property.images.length > 0 && (
-        <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
           {normalizePropertyGallery(property.gallery, property.images)
             .slice(0, 5)
             .map((photo, i) => (
@@ -318,32 +325,47 @@ export function ReviewInspectorPane({ property, onReviewed }: ReviewInspectorPan
             onClick={() => submitDecision("approve")}
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
           >
-            <CheckCircle2 size={15} /> Approve & Publish
+            <CheckCircle2 size={15} />{" "}
+            {isReviewingPendingEdit ? "Approve & Apply Live Edits" : "Approve & Publish"}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => submitDecision("request_changes")}
-            title="Allows the agent or landlord to edit and resubmit"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-          >
-            <FileWarning size={15} /> Request Changes (Resubmittable)
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => {
-              if (!notes.trim()) {
-                setError("Please enter a clear rejection reason before rejecting.");
-                return;
-              }
-              setConfirmRejectOpen(true);
-            }}
-            title="Terminal rejection. Listing cannot be resubmitted unless an admin restores it."
-            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-danger hover:bg-red-100 disabled:opacity-50"
-          >
-            <XCircle size={15} /> Reject Permanently
-          </button>
+          {isReviewingPendingEdit ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => submitDecision("request_changes")}
+              title="Discards pending edits while keeping the published listing live"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+            >
+              <FileWarning size={15} /> Decline Pending Edits (Keep Live)
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => submitDecision("request_changes")}
+                title="Allows the agent or landlord to edit and resubmit"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+              >
+                <FileWarning size={15} /> Request Changes (Resubmittable)
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (!notes.trim()) {
+                    setError("Please enter a clear rejection reason before rejecting.");
+                    return;
+                  }
+                  setConfirmRejectOpen(true);
+                }}
+                title="Terminal rejection. Listing cannot be resubmitted unless an admin restores it."
+                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-semibold text-danger hover:bg-red-100 disabled:opacity-50"
+              >
+                <XCircle size={15} /> Reject Permanently
+              </button>
+            </>
+          )}
         </div>
       </div>
 
