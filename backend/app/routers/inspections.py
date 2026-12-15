@@ -17,6 +17,7 @@ from ..schemas.deal import (
     InspectionCancelOrNoShowRequest,
     InspectionCreate,
     InspectionDeclineRequest,
+    InspectionProposeTimeRequest,
     InspectionRead,
     InspectionUpdate,
     PriorityRebookRequest,
@@ -112,6 +113,25 @@ def _check_cancellation_pattern(session: Session, agent: User) -> Optional[OpsRe
     return case
 
 
+@router.get("/fee-preview/{property_id}")
+def preview_inspection_fee(
+    property_id: str,
+    session: Session = Depends(get_session),
+):
+    prop = session.get(Property, property_id)
+    if not prop:
+        raise HTTPException(status_code=404, detail="Property not found")
+    cfg = get_or_create_ops_settings(session)
+    inspection_fee, platform_fee, total_fee, _ = build_fee_snapshot(prop, cfg, utc_now())
+    return {
+        "inspection_mode": getattr(prop, "inspection_mode", "optional") or "optional",
+        "inspection_fee_ngn": inspection_fee,
+        "platform_fee_ngn": platform_fee,
+        "total_fee_ngn": total_fee,
+        "currency": "NGN",
+    }
+
+
 @router.post("", response_model=InspectionRead, status_code=201)
 def book_inspection(
     payload: InspectionCreate,
@@ -121,6 +141,8 @@ def book_inspection(
     prop = session.get(Property, payload.property_id)
     if not prop or prop.status not in {"published", "reserved"}:
         raise HTTPException(status_code=400, detail="Inspections can only be booked for published or reserved properties")
+    if getattr(prop, "inspection_mode", "optional") == "disabled":
+        raise HTTPException(status_code=400, detail="Inspections are not enabled for this listing.")
 
     sched = to_utc_naive(payload.scheduled_at)
     if sched <= utc_now():
@@ -307,6 +329,79 @@ def decline_inspection(
     return hydrate_inspections(session, [item])[0]
 
 
+@router.post("/{inspection_id}/propose-time", response_model=InspectionRead)
+def propose_inspection_time(
+    inspection_id: str,
+    payload: InspectionProposeTimeRequest,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    prop = session.get(Property, item.property_id)
+    if not _can_manage_as_host(user, item, prop):
+        raise HTTPException(status_code=403, detail="Only the responsible advertiser or admin can propose another time")
+    if item.status not in {"pending_advertiser", "reschedule_proposed", "confirmed"}:
+        raise HTTPException(status_code=400, detail=f"Cannot propose a new time while booking is '{item.status}'")
+
+    proposed_dt = to_utc_naive(payload.scheduled_at)
+    if proposed_dt <= utc_now():
+        raise HTTPException(status_code=400, detail="Proposed viewing time must be in the future")
+    if _has_host_overlap(session, item.host_id, proposed_dt, exclude_id=item.id):
+        raise HTTPException(status_code=409, detail="You already have another viewing near that time")
+
+    now = utc_now()
+    item.proposed_scheduled_at = proposed_dt
+    item.proposed_by_role = user.role
+    item.proposal_note = payload.note.strip()
+    item.status = "reschedule_proposed"
+    item.updated_at = now
+    session.add(item)
+
+    customer = session.get(User, item.customer_id)
+    if customer and customer.id != user.id:
+        notify_user(
+            session,
+            user=customer,
+            category="inspection",
+            title="New viewing time proposed",
+            body=f"{user.name} suggested {proposed_dt.strftime('%d %b %Y, %H:%M UTC')} for {prop.title if prop else 'your viewing'}.",
+            target_route="/account",
+            send_push=True,
+            send_email=True,
+            metadata={"inspection_id": item.id, "property_id": item.property_id},
+        )
+
+    session.commit()
+    session.refresh(item)
+    return hydrate_inspections(session, [item])[0]
+
+
+@router.post("/{inspection_id}/accept-proposal", response_model=InspectionRead)
+def accept_proposed_inspection_time(
+    inspection_id: str,
+    user: User = Depends(get_current_user),
+    session: Session = Depends(get_session),
+):
+    item = session.get(Inspection, inspection_id)
+    if not item:
+        raise HTTPException(status_code=404, detail="Inspection not found")
+    if user.role != "admin" and user.id != item.customer_id:
+        raise HTTPException(status_code=403, detail="Only the customer or admin can accept a proposed viewing time")
+    if item.status != "reschedule_proposed" or not item.proposed_scheduled_at:
+        raise HTTPException(status_code=400, detail="No proposed viewing time to accept")
+
+    item.scheduled_at = item.proposed_scheduled_at
+    item.proposed_scheduled_at = None
+    item.proposed_by_role = None
+    item.proposal_note = ""
+    accept_inspection_booking(session, item=item, actor=user)
+    session.commit()
+    session.refresh(item)
+    return hydrate_inspections(session, [item])[0]
+
+
 @router.post("/{inspection_id}/pay", response_model=BookingPaymentInitResponse)
 def pay_for_inspection(
     inspection_id: str,
@@ -361,8 +456,10 @@ def update_inspection(
         raise HTTPException(status_code=403, detail="Not authorized to update this inspection")
 
     is_customer_only = user.id == item.customer_id and user.role != "admin" and not is_partner_owner and user.id != item.host_id
-    if is_customer_only and payload.status != "cancelled":
-        raise HTTPException(status_code=403, detail="Only the host or admin can confirm or complete an inspection")
+    if is_customer_only and payload.status not in {"cancelled", "completed"}:
+        raise HTTPException(status_code=403, detail="Customers can only cancel or confirm a completed viewing")
+    if is_customer_only and payload.status == "completed" and to_utc_naive(item.scheduled_at) > utc_now():
+        raise HTTPException(status_code=400, detail="You can confirm viewing attendance after the scheduled time has started")
 
     if not is_customer_only and user.role != "admin" and payload.status == "cancelled":
         raise HTTPException(
@@ -387,8 +484,14 @@ def update_inspection(
             detail=f"Cannot transition inspection from '{item.status}' to 'cancelled'",
         )
 
+    now = utc_now()
     item.status = payload.status
-    item.updated_at = utc_now()
+    item.updated_at = now
+    if payload.status == "completed":
+        if is_customer_only:
+            item.customer_confirmed_at = now
+        else:
+            item.host_confirmed_at = now
     if payload.notes is not None:
         item.notes = payload.notes.strip()
 

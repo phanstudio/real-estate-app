@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, CheckCheck } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { notificationsApi, type NotificationItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { enableFcmWebPush, isFcmConfigured, subscribeForegroundPush } from "../../lib/firebase-push";
@@ -160,6 +160,22 @@ export function NotificationBell() {
                 </button>
               ))
             )}
+          </div>
+          <div className="flex items-center justify-between border-t border-line bg-stone/40 px-4 py-2.5 text-xs">
+            <Link
+              to="/notifications"
+              onClick={() => setOpen(false)}
+              className="font-semibold text-ink hover:underline"
+            >
+              View all notifications
+            </Link>
+            <Link
+              to="/settings"
+              onClick={() => setOpen(false)}
+              className="text-ink-muted hover:text-ink hover:underline"
+            >
+              Preferences
+            </Link>
           </div>
         </div>
       )}

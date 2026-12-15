@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { GlassBentoCard, PageHeader, StatusPill } from "../../components/ui";
-import { PriorityRebookModal, TransactionDetailDrawer } from "../../features/deals";
+import { MarkOfferPaidModal, PriorityRebookModal, TransactionDetailDrawer } from "../../features/deals";
 import { ReviewModal } from "../../features/reviews/ReviewModal";
 import {
   inspectionsApi,
@@ -57,6 +57,7 @@ export function CustomerPortalPage() {
     setSectionLimits((prev) => ({ ...prev, [key]: (prev[key] ?? 5) + step }));
   const [activePrompt, setActivePrompt] = useState<ReviewPromptItem | null>(null);
   const [rebookInsp, setRebookInsp] = useState<Inspection | null>(null);
+  const [payingOffer, setPayingOffer] = useState<Offer | null>(null);
   const [selectedTxn, setSelectedTxn] = useState<Transaction | null>(null);
   const [toast, setToast] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
@@ -130,12 +131,14 @@ export function CustomerPortalPage() {
   const activeOffersCount = offers.filter(
     (o) =>
       o.status === "submitted" ||
+      o.status === "countered" ||
       o.status === "accepted" ||
       o.status === "payment_pending_verification",
   ).length;
   const upcomingInspectionsCount = inspections.filter(
     (i) =>
       i.status === "pending_advertiser" ||
+      i.status === "reschedule_proposed" ||
       i.status === "requested" ||
       i.status === "awaiting_payment" ||
       i.status === "payment_failed" ||
@@ -308,57 +311,210 @@ export function CustomerPortalPage() {
               const thumb = getPhotoThumbUrl(
                 offer.property?.cover_thumbnail || offer.property?.cover_image,
               );
+              const ancillary =
+                (offer.agency_fee_ngn ?? 0) +
+                (offer.legal_fee_ngn ?? 0) +
+                (offer.caution_fee_ngn ?? 0) +
+                (offer.service_charge_ngn ?? 0);
+              const totalOutlay = offer.offered_amount_ngn + ancillary;
+              const currentStep =
+                offer.status === "completed"
+                  ? 4
+                  : offer.status === "payment_pending_verification"
+                    ? 3
+                    : offer.status === "accepted"
+                      ? 2
+                      : 1;
+              const isTerminalOffer = offer.status === "declined" || offer.status === "cancelled";
+
               return (
                 <div
                   key={offer.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-white/85 p-4"
+                  className="space-y-3 rounded-2xl border border-line bg-white/85 p-4"
                 >
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-stone text-ink-faint">
-                      {thumb ? (
-                        <img src={thumb} alt="" className="h-full w-full object-cover" />
-                      ) : (
-                        <Building2 size={16} />
-                      )}
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <StatusPill status={offer.status} />
-                        <span className="font-mono text-sm font-semibold tabular-nums text-ink">
-                          {formatNaira(offer.offered_amount_ngn)}
-                        </span>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex items-center gap-3.5">
+                      <div className="flex h-12 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-stone text-ink-faint">
+                        {thumb ? (
+                          <img src={thumb} alt="" className="h-full w-full object-cover" />
+                        ) : (
+                          <Building2 size={16} />
+                        )}
                       </div>
-                      {offer.property?.slug ? (
-                        <Link
-                          to={`/properties/${offer.property.slug}`}
-                          className="mt-1 block text-sm font-medium text-ink hover:underline"
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <StatusPill status={offer.status} />
+                          <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                            {formatNaira(offer.offered_amount_ngn)}
+                          </span>
+                          {ancillary > 0 && (
+                            <span className="font-mono text-xs tabular-nums text-ink-muted">
+                              (Total outlay: {formatNaira(totalOutlay)})
+                            </span>
+                          )}
+                        </div>
+                        {offer.property?.slug ? (
+                          <Link
+                            to={`/properties/${offer.property.slug}`}
+                            className="mt-1 block text-sm font-medium text-ink hover:underline"
+                          >
+                            {offer.property.title}
+                          </Link>
+                        ) : (
+                          <p className="mt-1 text-sm font-medium text-ink">
+                            {offer.property?.title ?? offer.property_id}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      {offer.status === "countered" && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setErrorMsg("");
+                              try {
+                                await offersApi.acceptCounter(offer.id);
+                                setToast("Counter-offer accepted! You can now arrange bank transfer.");
+                                load();
+                              } catch (err) {
+                                setErrorMsg(
+                                  err instanceof Error ? err.message : "Could not accept counter-offer",
+                                );
+                              }
+                            }}
+                            className="rounded-xl bg-ink px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
+                          >
+                            Accept Counter ({formatNaira(offer.counter_amount_ngn ?? offer.offered_amount_ngn)})
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              setErrorMsg("");
+                              try {
+                                await offersApi.updateStatus(offer.id, { status: "cancelled" });
+                                setToast("Offer declined and withdrawn.");
+                                load();
+                              } catch (err) {
+                                setErrorMsg(err instanceof Error ? err.message : "Could not decline offer");
+                              }
+                            }}
+                            className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-danger transition-colors hover:bg-red-50"
+                          >
+                            Decline &amp; Withdraw
+                          </button>
+                        </>
+                      )}
+
+                      {offer.status === "accepted" && (
+                        <button
+                          type="button"
+                          onClick={() => setPayingOffer(offer)}
+                          className="rounded-xl bg-ink px-3.5 py-2 text-xs font-medium text-white hover:opacity-90"
                         >
-                          {offer.property.title}
-                        </Link>
-                      ) : (
-                        <p className="mt-1 text-sm font-medium text-ink">
-                          {offer.property?.title ?? offer.property_id}
-                        </p>
+                          Submit Bank Transfer Proof
+                        </button>
+                      )}
+
+                      {(offer.status === "submitted" || offer.status === "accepted") && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setErrorMsg("");
+                            try {
+                              await offersApi.updateStatus(offer.id, { status: "cancelled" });
+                              setToast("Offer cancelled.");
+                              load();
+                            } catch (err) {
+                              setErrorMsg(err instanceof Error ? err.message : "Could not cancel offer");
+                            }
+                          }}
+                          className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-medium text-danger transition-colors hover:bg-red-50"
+                        >
+                          Cancel Offer
+                        </button>
                       )}
                     </div>
                   </div>
-                  {offer.status === "submitted" && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        setErrorMsg("");
-                        try {
-                          await offersApi.updateStatus(offer.id, { status: "cancelled" });
-                          setToast("Offer cancelled.");
-                          load();
-                        } catch (err) {
-                          setErrorMsg(err instanceof Error ? err.message : "Could not cancel offer");
-                        }
-                      }}
-                      className="rounded-xl border border-line bg-white px-3 py-1.5 text-xs font-medium text-danger transition-colors hover:bg-red-50"
-                    >
-                      Cancel Offer
-                    </button>
+
+                  {!isTerminalOffer && (
+                    <div className="grid grid-cols-4 gap-1.5 pt-1 text-[10px] font-medium">
+                      {["Offer Sent", "Terms Agreed", "Payment Proof", "Deal Closed"].map((label, idx) => {
+                        const active = idx + 1 <= currentStep;
+                        return (
+                          <div key={label} className="space-y-1">
+                            <div
+                              className={`h-1.5 rounded-full ${
+                                active ? "bg-emerald-600" : "bg-stone-300"
+                              }`}
+                            />
+                            <span className={active ? "text-ink" : "text-ink-faint"}>{label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {ancillary > 0 && (
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 rounded-xl bg-stone/60 px-3 py-2 font-mono text-[11px] tabular-nums text-ink-muted">
+                      <span>Base: {formatNaira(offer.offered_amount_ngn)}</span>
+                      {(offer.agency_fee_ngn ?? 0) > 0 && (
+                        <span>Agency: {formatNaira(offer.agency_fee_ngn ?? 0)}</span>
+                      )}
+                      {(offer.legal_fee_ngn ?? 0) > 0 && (
+                        <span>Legal: {formatNaira(offer.legal_fee_ngn ?? 0)}</span>
+                      )}
+                      {(offer.caution_fee_ngn ?? 0) > 0 && (
+                        <span>Caution: {formatNaira(offer.caution_fee_ngn ?? 0)}</span>
+                      )}
+                      {(offer.service_charge_ngn ?? 0) > 0 && (
+                        <span>Service: {formatNaira(offer.service_charge_ngn ?? 0)}</span>
+                      )}
+                    </div>
+                  )}
+
+                  {offer.status === "countered" && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-950">
+                      <p className="font-semibold">
+                        Host proposed {formatNaira(offer.counter_amount_ngn ?? 0)}
+                      </p>
+                      {offer.counter_message && (
+                        <p className="mt-0.5 text-amber-900">{offer.counter_message}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {offer.status === "accepted" && offer.proof_revision_note && (
+                    <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                      <strong>Proof revision requested:</strong> {offer.proof_revision_note}
+                    </div>
+                  )}
+
+                  {offer.status === "payment_pending_verification" && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-stone/50 px-3 py-2 text-xs">
+                      <div className="space-y-0.5 text-ink-muted">
+                        <span>
+                          Bank Ref: <strong className="font-mono text-ink">{offer.payment_reference_note || "Recorded"}</strong>
+                        </span>
+                        <span className="block text-[11px]">
+                          {offer.partner_confirmed_receipt
+                            ? "Host confirmed receipt · Awaiting final Admin verification"
+                            : "Awaiting host receipt confirmation & Admin ledger verification"}
+                        </span>
+                      </div>
+                      {offer.proof_url && (
+                        <a
+                          href={offer.proof_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="font-medium text-ink underline"
+                        >
+                          View Receipt
+                        </a>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -446,12 +602,14 @@ export function CustomerPortalPage() {
                 {inspections.slice(0, sectionLimits.inspections).map((i) => {
                 const isCancellable =
                   i.status === "pending_advertiser" ||
+                  i.status === "reschedule_proposed" ||
                   i.status === "requested" ||
                   i.status === "awaiting_payment" ||
                   i.status === "payment_failed" ||
                   i.status === "paid" ||
                   i.status === "confirmed";
                 const isConfirmedViewing = i.status === "paid" || i.status === "confirmed";
+                const isPastViewing = new Date(i.scheduled_at).getTime() <= Date.now();
                 const canPay =
                   (i.status === "awaiting_payment" || i.status === "payment_failed") &&
                   i.total_fee_ngn > 0;
@@ -479,6 +637,35 @@ export function CustomerPortalPage() {
                         Advertiser response deadline: {formatDateTime(i.response_deadline)}
                       </p>
                     )}
+
+                  {i.status === "reschedule_proposed" && i.proposed_scheduled_at && (
+                    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                      <p className="font-semibold">
+                        Host proposed a new time: {formatDateTime(i.proposed_scheduled_at)}
+                      </p>
+                      {i.proposal_note && <p className="text-amber-900">{i.proposal_note}</p>}
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setErrorMsg("");
+                            try {
+                              await inspectionsApi.acceptProposal(i.id);
+                              setToast("New viewing time accepted!");
+                              load();
+                            } catch (err) {
+                              setErrorMsg(
+                                err instanceof Error ? err.message : "Could not accept proposed time",
+                              );
+                            }
+                          }}
+                          className="rounded-lg bg-ink px-3 py-1.5 text-xs font-medium text-white hover:opacity-90"
+                        >
+                          Accept New Time
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {canPay && i.payment_deadline && (
                     <p className="text-[11px] font-medium text-indigo-800">
@@ -570,7 +757,7 @@ export function CustomerPortalPage() {
                   {i.priority_rebook_eligible && (
                     <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
                       <p className="flex items-center gap-1.5 font-semibold">
-                        <AlertTriangle size={13} /> We&apos;re sorry - this viewing was{" "}
+                        <AlertTriangle size={13} /> We&apos;re sorry: this viewing was{" "}
                         {i.is_no_show ? "missed" : "cancelled"} by the agent.
                       </p>
                       {i.cancellation_reason && (
@@ -588,6 +775,28 @@ export function CustomerPortalPage() {
 
                   {isCancellable && (
                     <div className="flex flex-wrap items-center gap-3 pt-1">
+                      {isConfirmedViewing && isPastViewing && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setErrorMsg("");
+                            try {
+                              await inspectionsApi.update(i.id, { status: "completed" });
+                              setToast("Viewing marked attended! You can now share a verified review.");
+                              load();
+                            } catch (err) {
+                              setErrorMsg(
+                                err instanceof Error
+                                  ? err.message
+                                  : "Could not confirm viewing attendance",
+                              );
+                            }
+                          }}
+                          className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800 hover:bg-emerald-100"
+                        >
+                          Confirm Viewing Attended
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={async () => {
@@ -606,8 +815,7 @@ export function CustomerPortalPage() {
                       >
                         Cancel Viewing
                       </button>
-                      {isConfirmedViewing &&
-                        new Date(i.scheduled_at).getTime() < Date.now() && (
+                      {isConfirmedViewing && isPastViewing && (
                           <button
                             type="button"
                             onClick={async () => {
@@ -733,46 +941,69 @@ export function CustomerPortalPage() {
         </div>
 
         <div className={mobileTab === "alerts" ? "block" : "hidden md:block"}>
-        <GlassBentoCard title={`Watched Search Alerts (${alerts.length})`} icon={<Bell size={15} />}>
+        <GlassBentoCard title={`Saved Searches & Alerts (${alerts.length})`} icon={<Bell size={15} />}>
+          <p className="mb-3 text-xs text-ink-muted">
+            Get notified when new listings match your saved search filters.
+          </p>
           <div className="space-y-3">
             {alerts.length === 0 ? (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong bg-white/60 p-4">
                 <div>
-                  <p className="text-xs font-medium text-ink">No active search alerts</p>
+                  <p className="text-xs font-medium text-ink">No saved searches yet</p>
                   <p className="mt-0.5 text-xs text-ink-muted">
-                    Save a filtered search to get notified the moment matching properties publish.
+                    Apply your filters on Explore Listings and save a search to track new matches.
                   </p>
                 </div>
                 <Link to="/properties" className="btn-tertiary px-3 py-1.5 text-xs">
-                  Search &amp; Watch
+                  Create Saved Search
                 </Link>
               </div>
             ) : (
               <>
-                {alerts.slice(0, sectionLimits.alerts).map((alert) => (
+                {alerts.slice(0, sectionLimits.alerts).map((alert) => {
+                  const params = new URLSearchParams();
+                  Object.entries(alert.filters ?? {}).forEach(([k, v]) => {
+                    if (v !== undefined && v !== null && String(v).trim() !== "") {
+                      params.set(k, String(v));
+                    }
+                  });
+                  const queryStr = params.toString();
+                  const searchHref = queryStr ? `/properties?${queryStr}` : "/properties";
+                  return (
                 <div
                   key={alert.id}
                   className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white/85 p-3.5"
                 >
-                  <div>
-                    <p className="text-sm font-medium text-ink">{alert.label}</p>
+                  <div className="min-w-0">
+                    <Link to={searchHref} className="block truncate text-sm font-medium text-ink hover:underline">
+                      {alert.label}
+                    </Link>
                     <p className="text-[11px] tabular-nums text-ink-faint">
-                      Watching since {formatDate(alert.created_at)}
+                      Saved {formatDate(alert.created_at)}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await propertiesApi.deleteAlert(alert.id);
-                      load();
-                    }}
-                    className="rounded-full p-2 text-ink-muted transition-colors hover:bg-stone hover:text-danger"
-                    aria-label="Delete search alert"
-                  >
-                    <Trash2 size={14} />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <Link
+                      to={searchHref}
+                      className="rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-medium text-ink hover:bg-stone"
+                    >
+                      Run Search
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await propertiesApi.deleteAlert(alert.id);
+                        load();
+                      }}
+                      className="rounded-full p-2 text-ink-muted transition-colors hover:bg-stone hover:text-danger"
+                      aria-label="Delete saved search alert"
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
                 </div>
-              ))}
+                  );
+                })}
                 {alerts.length > sectionLimits.alerts && (
                   <button
                     type="button"
@@ -807,6 +1038,18 @@ export function CustomerPortalPage() {
                   </div>
                 </div>
                 <p className="text-xs text-ink-muted">{rev.comment}</p>
+                {rev.tags && rev.tags.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-0.5">
+                    {rev.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full bg-stone px-2.5 py-0.5 text-[10px] font-medium text-ink-muted"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
                 {rev.auto_flag_reason && rev.moderation_status === "held" && (
                   <p className="rounded-xl bg-amber-50 px-3 py-1.5 text-[11px] text-amber-900">
                     Moderation flag: {rev.auto_flag_reason}
@@ -843,6 +1086,15 @@ export function CustomerPortalPage() {
         }}
         onSuccess={() => {
           setToast("Priority viewing confirmed! We'll check in with you afterward.");
+          load();
+        }}
+      />
+
+      <MarkOfferPaidModal
+        offer={payingOffer}
+        onClose={() => setPayingOffer(null)}
+        onSuccess={() => {
+          setToast("Payment proof submitted for host & admin confirmation.");
           load();
         }}
       />

@@ -26,9 +26,15 @@ import {
   type GalleryViewMode,
 } from "../../features/marketplace";
 import { ReviewModal } from "../../features/reviews/ReviewModal";
-import { inquiriesApi, propertiesApi, reviewsApi, type ReviewSummary } from "../../lib/api";
+import {
+  inquiriesApi,
+  propertiesApi,
+  reviewsApi,
+  type ReviewEligibility,
+  type ReviewSummary,
+} from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import { cn, listingTypeLabel } from "../../lib/format";
+import { cn, formatDate, listingTypeLabel } from "../../lib/format";
 import { normalizePropertyGallery } from "../../lib/media";
 import { consumePendingAction, setPendingAction } from "../../lib/pending-action";
 import type { Property, PropertyDetail } from "../../types";
@@ -53,6 +59,7 @@ export function PropertyDetailPage() {
   const [certsOpen, setCertsOpen] = useState(false);
   const [reviewsSummary, setReviewsSummary] = useState<ReviewSummary | null>(null);
   const [agentReviews, setAgentReviews] = useState<ReviewSummary | null>(null);
+  const [reviewEligibility, setReviewEligibility] = useState<ReviewEligibility | null>(null);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
@@ -107,7 +114,24 @@ export function PropertyDetailPage() {
     };
   }, [slug]);
 
-  // Resume account-gated action seamlessly after sign-in ("Same listing, action done")
+  useEffect(() => {
+    if (!user || !property?.id) {
+      setReviewEligibility(null);
+      return;
+    }
+    let active = true;
+    reviewsApi
+      .checkEligibility(property.id)
+      .then((res) => {
+        if (active) setReviewEligibility(res);
+      })
+      .catch(() => {
+        if (active) setReviewEligibility(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, property?.id]);
   useEffect(() => {
     if (!user || !property) return;
     const action = consumePendingAction();
@@ -116,7 +140,7 @@ export function PropertyDetailPage() {
       requestAnimationFrame(() => window.scrollTo({ top: action.scrollY }));
     }
     const matchesProp = action.payload?.propertyId === property.id;
-    const isTransactable = property.status === "published" || property.status === "reserved";
+    const isTransactable = property.status === "published";
     if (action.type === "save_property" && matchesProp) {
       propertiesApi
         .saveProperty(property.id)
@@ -269,7 +293,7 @@ export function PropertyDetailPage() {
     }
   }
 
-  const canTransact = property.status === "published" || property.status === "reserved";
+  const canTransact = property.status === "published";
   const partner = property.agent ?? property.landlord ?? property.creator;
   const partnerInitials = (partner?.name ?? "U")
     .split(" ")
@@ -525,60 +549,154 @@ export function PropertyDetailPage() {
           <WhereYoullBeSection property={property} />
 
           {/* Verified Customer Reviews */}
-          <div className="rounded-3xl border border-line bg-white p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold text-ink">Verified Customer Reviews</h2>
-                <p className="mt-0.5 text-xs text-ink-muted">
-                  {reviewsSummary && reviewsSummary.average_rating !== null && reviewsSummary.total_reviews > 0
-                    ? `${reviewsSummary.average_rating.toFixed(1)} / 5 average across ${reviewsSummary.total_reviews} verified viewing(s)`
-                    : "Only customers who completed a viewing or closing can publish a review."}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!user) {
-                    navigate("/login", { state: { from: `/properties/${property.slug}` } });
-                    return;
-                  }
-                  setReviewOpen(true);
-                }}
-                className="rounded-full border border-line bg-stone px-4 py-1.5 text-xs font-medium text-ink hover:bg-white"
-              >
-                Write a Verified Review
-              </button>
-            </div>
-            {reviewsSummary && reviewsSummary.reviews.length > 0 && (
-              <div className="mt-4 space-y-3">
-                {reviewsSummary.reviews.map((rev) => (
-                  <div key={rev.id} className="rounded-2xl border border-line bg-stone/40 p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-ink">
-                        {rev.customer?.name ?? "Verified Customer"}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
-                        <Star size={12} className="fill-amber-400 text-amber-400" /> {rev.rating}.0
-                      </span>
-                    </div>
-                    {rev.tags.length > 0 && (
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {rev.tags.map((t) => (
-                          <span
-                            key={t}
-                            className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-medium text-ink-muted"
-                          >
-                            {t}
-                          </span>
+          <section className="border-t border-line pt-7">
+            <div className="rounded-2xl border border-line bg-white p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-ink">
+                    Verified Customer Reviews
+                  </h2>
+                  {reviewsSummary && reviewsSummary.average_rating !== null && reviewsSummary.total_reviews > 0 ? (
+                    <div className="mt-1.5 flex items-center gap-2.5">
+                      <div className="flex items-center gap-0.5" aria-label={`${reviewsSummary.average_rating.toFixed(1)} out of 5 stars`}>
+                        {[1, 2, 3, 4, 5].map((n) => (
+                          <Star
+                            key={n}
+                            size={15}
+                            className={
+                              n <= Math.round(reviewsSummary.average_rating ?? 0)
+                                ? "fill-amber-400 text-amber-400"
+                                : "text-line-strong"
+                            }
+                          />
                         ))}
                       </div>
-                    )}
-                    <p className="mt-2 text-xs leading-relaxed text-ink-muted">{rev.comment}</p>
-                  </div>
-                ))}
+                      <span className="font-mono text-sm font-semibold tabular-nums text-ink">
+                        {reviewsSummary.average_rating.toFixed(1)}
+                      </span>
+                      <span className="text-xs text-ink-muted">
+                        ({reviewsSummary.total_reviews} {reviewsSummary.total_reviews === 1 ? "review" : "reviews"})
+                      </span>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Published after verified viewings and closed deals.
+                    </p>
+                  )}
+                </div>
+
+                {!user ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      navigate("/login", { state: { from: `/properties/${property.slug}` } })
+                    }
+                    className="rounded-xl border border-line bg-stone px-4 py-2 text-xs font-semibold text-ink hover:bg-white"
+                  >
+                    Sign in to review
+                  </button>
+                ) : reviewEligibility?.already_reviewed ? (
+                  <span className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+                    Review submitted
+                  </span>
+                ) : reviewEligibility?.eligible ? (
+                  <button
+                    type="button"
+                    onClick={() => setReviewOpen(true)}
+                    className="btn-primary px-4 py-2 text-xs"
+                  >
+                    {reviewEligibility.can_confirm_viewing_id
+                      ? "Confirm Viewing & Write Review"
+                      : "Write a Review"}
+                  </button>
+                ) : (
+                  <span className="rounded-lg bg-stone px-3 py-1.5 text-xs text-ink-muted">
+                    {reviewEligibility?.reason ?? "Reviews open after a viewing or closed deal."}
+                  </span>
+                )}
               </div>
-            )}
-          </div>
+
+              {reviewsSummary && reviewsSummary.reviews.length > 0 ? (
+                <div className="mt-6 space-y-5">
+                  {/* Star breakdown */}
+                  <div className="grid gap-2 rounded-xl bg-stone/60 p-4 sm:grid-cols-5 sm:gap-3">
+                    {[5, 4, 3, 2, 1].map((star) => {
+                      const count = reviewsSummary.reviews.filter((r) => r.rating === star).length;
+                      const pct = Math.round((count / reviewsSummary.reviews.length) * 100);
+                      return (
+                        <div key={star} className="flex items-center gap-2 text-xs">
+                          <span className="w-6 font-mono font-medium text-ink">{star}★</span>
+                          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-line">
+                            <div
+                              className="h-full rounded-full bg-amber-400"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="w-5 text-right font-mono text-[11px] tabular-nums text-ink-muted">
+                            {count}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Individual review rows */}
+                  <div className="divide-y divide-line">
+                    {reviewsSummary.reviews.map((rev) => (
+                      <article key={rev.id} className="py-4 first:pt-0 last:pb-0">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold text-ink">
+                              {rev.customer?.name ?? "Verified Customer"}
+                            </span>
+                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">
+                              Verified
+                            </span>
+                            <span className="text-xs text-ink-faint">
+                              {formatDate(rev.created_at)}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-0.5" aria-label={`${rev.rating} out of 5 stars`}>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <Star
+                                key={n}
+                                size={13}
+                                className={
+                                  n <= rev.rating
+                                    ? "fill-amber-400 text-amber-400"
+                                    : "text-line-strong"
+                                }
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        {rev.tags.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {rev.tags.map((t) => (
+                              <span
+                                key={t}
+                                className="rounded-md border border-line bg-stone/60 px-2 py-0.5 text-[11px] font-medium text-ink-muted"
+                              >
+                                {t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <p className="mt-2 text-sm leading-relaxed text-ink-muted">{rev.comment}</p>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-5 rounded-xl border border-dashed border-line bg-stone/40 px-4 py-6 text-center">
+                  <p className="text-sm font-medium text-ink">No customer reviews yet</p>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    Verified buyers and tenants who attend a viewing or close a deal can share feedback here.
+                  </p>
+                </div>
+              )}
+            </div>
+          </section>
         </div>
 
         {/* Sticky Airbnb-style Right Sidebar */}
@@ -635,14 +753,16 @@ export function PropertyDetailPage() {
             >
               <MessageSquare size={15} />
             </button>
-            <button
-              type="button"
-              disabled={!canTransact}
-              onClick={requestBookInspection}
-              className="btn-secondary px-3 py-2.5 text-xs"
-            >
-              View
-            </button>
+            {property.inspection_mode !== "disabled" && (
+              <button
+                type="button"
+                disabled={!canTransact}
+                onClick={requestBookInspection}
+                className="btn-secondary px-3 py-2.5 text-xs"
+              >
+                View
+              </button>
+            )}
             <button
               type="button"
               disabled={!canTransact}

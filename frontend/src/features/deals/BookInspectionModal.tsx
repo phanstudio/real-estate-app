@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Combobox, Modal, type ComboboxOption } from "../../components/ui";
@@ -7,6 +7,8 @@ import { inspectionsApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
 import { formatDateTime, formatNaira } from "../../lib/format";
 import type { InspectionMode, PropertyDetail } from "../../types";
+
+type InspectionFeePreview = Awaited<ReturnType<typeof inspectionsApi.previewFee>>;
 
 const MODE_OPTIONS: ComboboxOption[] = [
   { value: "in_person", label: "In-Person Physical Inspection" },
@@ -84,12 +86,29 @@ export function BookInspectionModal({
   const notes = draft.notes;
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [feePreview, setFeePreview] = useState<InspectionFeePreview | null>(null);
   const [submittedDetails, setSubmittedDetails] = useState<{
     dateTime: string;
     mode: InspectionMode;
     responseDeadline?: string | null;
     totalFeeNgn?: number;
   } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    inspectionsApi
+      .previewFee(property.id)
+      .then((res) => {
+        if (active) setFeePreview(res);
+      })
+      .catch(() => {
+        if (active) setFeePreview(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, property.id]);
 
   function handleClose() {
     setSubmittedDetails(null);
@@ -248,12 +267,31 @@ export function BookInspectionModal({
             />
           </label>
 
-          <p className="rounded-xl bg-stone/70 px-3 py-2 text-[11px] text-ink-muted">
-            Hosted by <strong className="font-medium text-ink">{partner?.agency_name || partner?.name || "JajaRent Partner"}</strong>.{" "}
-            {(property.inspection_fee_ngn ?? 0) > 0
-              ? `Viewing fee snapshot: ${formatNaira(property.inspection_fee_ngn ?? 0)} (charged via Paystack only after advertiser accepts within 24h).`
-              : "Free viewing — advertiser has 24 hours to accept your requested slot."}
-          </p>
+          <div className="space-y-1.5 rounded-xl border border-line bg-stone/70 px-3.5 py-2.5 text-[11px] text-ink-muted">
+            <p>
+              Hosted by{" "}
+              <strong className="font-medium text-ink">
+                {partner?.agency_name || partner?.name || "JajaRent Partner"}
+              </strong>
+              .{" "}
+              {feePreview
+                ? feePreview.total_fee_ngn > 0
+                  ? `Total due via Paystack after host accepts (within 24h): ${formatNaira(feePreview.total_fee_ngn)}.`
+                  : "Free viewing - host has 24 hours to accept or propose another time."
+                : (property.inspection_fee_ngn ?? 0) > 0
+                  ? `Viewing fee snapshot: ${formatNaira(property.inspection_fee_ngn ?? 0)} (charged via Paystack only after advertiser accepts within 24h).`
+                  : "Free viewing - host has 24 hours to accept or propose another time."}
+            </p>
+            {feePreview && feePreview.total_fee_ngn > 0 && (
+              <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line/70 pt-1.5 font-mono text-[11px] tabular-nums text-ink">
+                <span>Viewing fee: {formatNaira(feePreview.inspection_fee_ngn)}</span>
+                {feePreview.platform_fee_ngn > 0 && (
+                  <span>Platform booking fee: {formatNaira(feePreview.platform_fee_ngn)}</span>
+                )}
+                <span className="font-semibold">Total: {formatNaira(feePreview.total_fee_ngn)}</span>
+              </div>
+            )}
+          </div>
 
           {error && <p className="text-xs text-danger">{error}</p>}
 

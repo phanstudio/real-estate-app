@@ -3,6 +3,8 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  Clock,
+  LogOut,
   RotateCcw,
   Save,
   Send,
@@ -23,7 +25,7 @@ import {
 } from "../../features/properties";
 import { propertiesApi } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import { cn } from "../../lib/format";
+import { cn, formatDate } from "../../lib/format";
 import { normalizePropertyGallery } from "../../lib/media";
 import {
   cascadeRoomConfigFromBedrooms,
@@ -31,7 +33,14 @@ import {
   inferFromHeadline,
   saveUploaderPreference,
 } from "../../lib/property-inference";
-import type { ListingType, Property, PropertyPayload, PropertyStatus } from "../../types";
+import type {
+  LandlordLinkStatus,
+  ListingType,
+  Property,
+  PropertyPayload,
+  PropertyStatus,
+  UserSummary,
+} from "../../types";
 
 const EMPTY_FORM: PropertyPayload = {
   title: "",
@@ -42,10 +51,19 @@ const EMPTY_FORM: PropertyPayload = {
   price_ngn: 0,
   rent_period: "one_time",
   agency_fee_ngn: 0,
+  agency_fee_mode: "percent",
+  agency_fee_pct: 10,
   legal_fee_ngn: 0,
+  legal_fee_mode: "percent",
+  legal_fee_pct: 5,
   caution_fee_ngn: 0,
+  caution_fee_mode: "fixed",
+  caution_fee_pct: null,
   service_charge_ngn: 0,
+  service_charge_mode: "fixed",
+  service_charge_pct: null,
   inspection_fee_ngn: 0,
+  inspection_mode: "optional",
   state: "",
   city: "",
   area: "",
@@ -65,6 +83,7 @@ const EMPTY_FORM: PropertyPayload = {
   title_document_type: "c_of_o",
   title_document_url: null,
   landlord_id: null,
+  landlord_mandate_url: null,
   agent_id: null,
 };
 
@@ -142,6 +161,12 @@ export function StudioPropertyEditorPage() {
 
   const [status, setStatus] = useState<PropertyStatus | undefined>();
   const [reviewNotes, setReviewNotes] = useState<string | null>(null);
+  const [hasPendingEdit, setHasPendingEdit] = useState(false);
+  const [draftExpiresAt, setDraftExpiresAt] = useState<string | null>(null);
+  const [landlordLinkStatus, setLandlordLinkStatus] = useState<LandlordLinkStatus>("none");
+  const [initialLandlord, setInitialLandlord] = useState<UserSummary | null>(null);
+  const [extendingDraft, setExtendingDraft] = useState(false);
+  const [justSavedDraft, setJustSavedDraft] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [toast, setToast] = useState("");
@@ -172,6 +197,10 @@ export function StudioPropertyEditorPage() {
     propertiesApi.getDetail(id).then((prop) => {
       setStatus(prop.status);
       setReviewNotes(prop.review_notes ?? null);
+      setHasPendingEdit(Boolean(prop.has_pending_edit));
+      setDraftExpiresAt(prop.draft_expires_at ?? null);
+      setLandlordLinkStatus(prop.landlord_link_status ?? "none");
+      setInitialLandlord(prop.landlord ?? null);
       const serverForm: PropertyPayload = {
         title: prop.title,
         summary: prop.summary,
@@ -181,10 +210,19 @@ export function StudioPropertyEditorPage() {
         price_ngn: prop.price_ngn,
         rent_period: prop.rent_period,
         agency_fee_ngn: prop.agency_fee_ngn,
+        agency_fee_mode: prop.agency_fee_mode ?? "fixed",
+        agency_fee_pct: prop.agency_fee_pct ?? null,
         legal_fee_ngn: prop.legal_fee_ngn,
+        legal_fee_mode: prop.legal_fee_mode ?? "fixed",
+        legal_fee_pct: prop.legal_fee_pct ?? null,
         caution_fee_ngn: prop.caution_fee_ngn,
+        caution_fee_mode: prop.caution_fee_mode ?? "fixed",
+        caution_fee_pct: prop.caution_fee_pct ?? null,
         service_charge_ngn: prop.service_charge_ngn,
+        service_charge_mode: prop.service_charge_mode ?? "fixed",
+        service_charge_pct: prop.service_charge_pct ?? null,
         inspection_fee_ngn: prop.inspection_fee_ngn ?? 0,
+        inspection_mode: prop.inspection_mode ?? "optional",
         state: prop.state,
         city: prop.city,
         area: prop.area,
@@ -204,6 +242,7 @@ export function StudioPropertyEditorPage() {
         title_document_type: prop.title_document_type,
         title_document_url: prop.title_document_url,
         landlord_id: prop.landlord_id,
+        landlord_mandate_url: prop.landlord_mandate_url ?? null,
         agent_id: prop.agent_id,
       };
       const localOverlay = readLocalDraft(`jajarent.draft:property:edit:${id}`);
@@ -498,13 +537,37 @@ export function StudioPropertyEditorPage() {
     };
 
     setSaving(true);
+    setJustSavedDraft(false);
     try {
       saveUploaderPreference(user?.id, payload);
       if (isEditing && id) {
-        const updated = await propertiesApi.update(id, payload);
+        const isLive = status === "published" || status === "reserved";
+        const updatePayload: Partial<PropertyPayload> =
+          status === "reserved" && user?.role !== "admin"
+            ? {
+                title: payload.title,
+                summary: payload.summary,
+                description: payload.description,
+                bedrooms: payload.bedrooms,
+                bathrooms: payload.bathrooms,
+                toilets: payload.toilets,
+                parking_spaces: payload.parking_spaces,
+                floors: payload.floors,
+                area_sqm: payload.area_sqm,
+                furnishing: payload.furnishing,
+                amenities: payload.amenities,
+                images: payload.images,
+                gallery: payload.gallery,
+              }
+            : payload;
+        const updated = await propertiesApi.update(id, updatePayload);
+        setStatus(updated.status);
+        setHasPendingEdit(Boolean(updated.has_pending_edit));
+        setDraftExpiresAt(updated.draft_expires_at ?? null);
+        setLandlordLinkStatus(updated.landlord_link_status ?? "none");
         if (
           submitForReview &&
-          ["draft", "changes_requested", "rejected"].includes(updated.status)
+          ["draft", "changes_requested"].includes(updated.status)
         ) {
           await propertiesApi.submitForReview(id);
         }
@@ -517,8 +580,11 @@ export function StudioPropertyEditorPage() {
         setSavedLocallyAt("");
         if (submitForReview) {
           navigate("/studio/properties");
+        } else if (isLive) {
+          setToast("Edits submitted for Admin review. Your listing remains live while reviewed.");
         } else {
-          setToast("Draft changes saved.");
+          setToast("Draft saved.");
+          setJustSavedDraft(true);
         }
       } else {
         const created = await propertiesApi.create({
@@ -532,10 +598,13 @@ export function StudioPropertyEditorPage() {
         }
         setSavedLocallyAt("");
         setRestoredDraft(false);
+        setStatus(created.status);
+        setDraftExpiresAt(created.draft_expires_at ?? null);
         if (submitForReview) {
           navigate("/studio/properties");
         } else {
           setToast("Draft saved to your studio.");
+          setJustSavedDraft(true);
           navigate(`/studio/properties/${created.id}/edit`, { replace: true });
         }
       }
@@ -545,6 +614,26 @@ export function StudioPropertyEditorPage() {
       setSaving(false);
     }
   }
+
+  async function handleExtendDraft() {
+    if (!id) return;
+    setExtendingDraft(true);
+    setError("");
+    try {
+      const res = await propertiesApi.extendDraft(id);
+      setDraftExpiresAt(res.draft_expires_at ?? null);
+      setToast("Draft extended by 30 days.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not extend draft");
+    } finally {
+      setExtendingDraft(false);
+    }
+  }
+
+  const lockedCoreTerms = status === "reserved" && user?.role !== "admin";
+  const isLiveListing = status === "published" || status === "reserved";
+  const canSubmitReview = !status || status === "draft" || status === "changes_requested";
+  const saveButtonLabel = isLiveListing ? "Submit Edits for Review" : isEditing ? "Save Changes" : "Save Draft";
 
   const currentStep = WIZARD_STEPS[stepIndex];
   const nextStep = WIZARD_STEPS[stepIndex + 1];
@@ -580,16 +669,18 @@ export function StudioPropertyEditorPage() {
             disabled={saving}
             className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2.5 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50"
           >
-            <Save size={14} /> {isEditing ? "Save Changes" : "Save Draft"}
+            <Save size={14} /> {saveButtonLabel}
           </button>
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => void persist(true)}
-            className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
-          >
-            <Send size={14} /> Submit for Review
-          </button>
+          {canSubmitReview && (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void persist(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-ink px-5 py-2.5 text-xs font-medium text-white hover:opacity-90 disabled:opacity-50"
+            >
+              <Send size={14} /> Submit for Review
+            </button>
+          )}
         </div>
       </div>
 
@@ -619,16 +710,57 @@ export function StudioPropertyEditorPage() {
         </div>
       )}
 
-      <ReviewFeedbackBanner status={status} reviewNotes={reviewNotes} />
+      <ReviewFeedbackBanner
+        status={status}
+        reviewNotes={reviewNotes}
+        hasPendingEdit={hasPendingEdit}
+        isAdmin={user?.role === "admin"}
+      />
       {error && (
         <p className="rounded-xl bg-red-50 px-4 py-2.5 text-xs font-medium text-danger">
           {error}
         </p>
       )}
-      {toast && (
-        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-900">
-          {toast}
-        </p>
+      {(toast || justSavedDraft) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-950">
+          <div>
+            <p className="font-semibold">{toast || "Draft saved."}</p>
+            {draftExpiresAt && (status === "draft" || status === "changes_requested") && (
+              <p className="mt-0.5 flex items-center gap-1 text-[11px] text-emerald-800">
+                <Clock size={12} /> Draft valid until {formatDate(draftExpiresAt)}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {id && (status === "draft" || status === "changes_requested") && (
+              <>
+                <button
+                  type="button"
+                  disabled={extendingDraft}
+                  onClick={() => void handleExtendDraft()}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-white px-3 py-1.5 font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+                >
+                  <Clock size={12} /> {extendingDraft ? "Extending..." : "Extend (+30 days)"}
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => void persist(true)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-brand px-3 py-1.5 font-semibold text-white hover:bg-brand-hover"
+                >
+                  <Send size={12} /> Submit for Review
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => navigate("/studio/properties")}
+              className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-3 py-1.5 font-medium text-ink hover:bg-stone"
+            >
+              <LogOut size={12} /> Exit to My Listings
+            </button>
+          </div>
+        </div>
       )}
 
       {/* 5-step free-jump navigation rail */}
@@ -696,7 +828,11 @@ export function StudioPropertyEditorPage() {
       )}
 
       {currentStep.id === "pricing" && (
-        <PropertyPricingSection form={form} onUpdate={updateForm} />
+        <PropertyPricingSection
+          form={form}
+          onUpdate={updateForm}
+          lockedCoreTerms={lockedCoreTerms}
+        />
       )}
 
       {currentStep.id === "space_media" && (
@@ -716,6 +852,9 @@ export function StudioPropertyEditorPage() {
           onUpdate={updateForm}
           readinessItems={readinessItems}
           onJumpToStep={(idx) => setStepIndex(idx)}
+          lockedCoreTerms={lockedCoreTerms}
+          landlordLinkStatus={landlordLinkStatus}
+          initialLandlord={initialLandlord}
         />
       )}
 
@@ -741,7 +880,7 @@ export function StudioPropertyEditorPage() {
             disabled={saving}
             className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3.5 py-2 text-xs font-medium text-ink hover:bg-stone disabled:opacity-50"
           >
-            <Save size={13} /> Save Draft
+            <Save size={13} /> {saveButtonLabel}
           </button>
 
           {nextStep ? (
@@ -755,7 +894,7 @@ export function StudioPropertyEditorPage() {
             >
               Next: {nextStep.label} <ChevronRight size={14} />
             </button>
-          ) : (
+          ) : canSubmitReview ? (
             <button
               type="button"
               disabled={saving}
@@ -764,7 +903,7 @@ export function StudioPropertyEditorPage() {
             >
               <Send size={13} /> Submit for Review
             </button>
-          )}
+          ) : null}
         </div>
       </div>
     </form>

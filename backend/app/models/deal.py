@@ -18,9 +18,16 @@ class Offer(SQLModel, table=True):
     message: str = ""
     payment_reference_note: str = ""
     proof_url: Optional[str] = None
-    # submitted | accepted | payment_pending_verification | completed | declined | cancelled
+    # submitted | countered | accepted | payment_pending_verification | completed | declined | cancelled
     status: str = Field(default="submitted", index=True)
     marked_paid_by_id: Optional[str] = Field(default=None, foreign_key="user.id")
+    counter_amount_ngn: Optional[int] = None
+    counter_by_id: Optional[str] = Field(default=None, foreign_key="user.id")
+    counter_message: str = ""
+    counter_at: Optional[datetime] = None
+    partner_confirmed_receipt: bool = Field(default=False)
+    partner_confirmed_receipt_at: Optional[datetime] = None
+    proof_revision_note: str = ""
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -47,6 +54,7 @@ class Transaction(SQLModel, table=True):
 
     payment_method: str = Field(default="bank_transfer")  # bank_transfer | escrow | cheque | cash_receipt
     payment_reference: str = ""
+    proof_url: Optional[str] = None
     notes: str = ""
     closed_at: datetime = Field(default_factory=datetime.utcnow)
 
@@ -58,9 +66,14 @@ class Inspection(SQLModel, table=True):
     host_id: str = Field(foreign_key="user.id", index=True)
     scheduled_at: datetime
     mode: str = Field(default="in_person")  # in_person | video_call
-    # pending_advertiser | expired | declined | awaiting_payment | payment_failed | paid | confirmed | completed | cancelled | no_show | rebooked
+    # pending_advertiser | reschedule_proposed | expired | declined | awaiting_payment | payment_failed | paid | confirmed | completed | cancelled | no_show | rebooked
     status: str = Field(default="pending_advertiser", index=True)
     notes: str = ""
+    proposed_scheduled_at: Optional[datetime] = None
+    proposed_by_role: Optional[str] = None
+    proposal_note: str = ""
+    customer_confirmed_at: Optional[datetime] = None
+    host_confirmed_at: Optional[datetime] = None
 
     # Deadlines & lifecycle timestamps
     response_deadline: Optional[datetime] = Field(default=None, index=True)

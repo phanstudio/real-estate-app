@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, LayoutDashboard, LogIn, MessageSquare, Search, X } from "lucide-react";
+import { ArrowUpRight, LayoutDashboard, LogIn, MessageSquare, Search, Settings, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { JajaRentBrand } from "../ui";
 import { UnifiedWhereInput } from "../../features/marketplace/UnifiedWhereInput";
@@ -243,6 +243,14 @@ export function PublicNavbar() {
           {user ? (
             <>
               <NotificationBell />
+              <Link
+                to="/settings"
+                aria-label="Profile & Settings"
+                title="Profile & Settings"
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-white text-ink-muted transition-colors hover:bg-stone hover:text-ink"
+              >
+                <Settings size={15} />
+              </Link>
               <Link
                 to="/messages"
                 className="hidden items-center gap-1.5 rounded-full border border-line px-3.5 py-2 text-xs font-medium text-ink hover:bg-stone sm:inline-flex"

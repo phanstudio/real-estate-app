@@ -1,6 +1,8 @@
 import {
   ArrowLeftRight,
+  Bell,
   Building2,
+  Calendar,
   HardHat,
   Home,
   KeyRound,
@@ -8,7 +10,6 @@ import {
   Map as MapIcon,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Trees,
   X,
 } from "lucide-react";
@@ -20,7 +21,7 @@ const CATEGORY_TABS = [
   { value: "", label: "All", icon: LayoutGrid },
   { value: "buy", label: "Buy", icon: Home },
   { value: "rent", label: "Rent", icon: KeyRound },
-  { value: "shortlet", label: "Shortlet", icon: Sparkles },
+  { value: "shortlet", label: "Shortlet", icon: Calendar },
   { value: "land", label: "Land", icon: Trees },
   { value: "off_plan", label: "Off-Plan", icon: HardHat },
   { value: "commercial", label: "Commercial", icon: Building2 },
@@ -43,6 +44,8 @@ interface ListingsTopBarProps {
   priceSwapped?: boolean;
   areaNotFound?: boolean;
   areaSuggestions?: AreaSuggestion[];
+  onSaveSearch?: () => void;
+  savingSearch?: boolean;
 }
 
 export function ListingsTopBar({
@@ -55,6 +58,8 @@ export function ListingsTopBar({
   priceSwapped = false,
   areaNotFound = false,
   areaSuggestions = [],
+  onSaveSearch,
+  savingSearch = false,
 }: ListingsTopBarProps) {
   const activeExtraFilterCount = [
     filters.min_price,
@@ -117,7 +122,7 @@ export function ListingsTopBar({
     const maxTxt = filters.max_price !== undefined ? formatNaira(filters.max_price) : "Any";
     chips.push({
       key: "price",
-      label: `${minTxt} – ${maxTxt}`,
+      label: `${minTxt} to ${maxTxt}`,
       clear: () => onChange({ ...filters, min_price: undefined, max_price: undefined }),
     });
   }
@@ -259,6 +264,18 @@ export function ListingsTopBar({
               </span>
             )}
           </button>
+
+          {onSaveSearch && (
+            <button
+              type="button"
+              disabled={savingSearch}
+              onClick={onSaveSearch}
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand disabled:opacity-60"
+            >
+              <Bell size={13} />
+              <span className="hidden sm:inline">{savingSearch ? "Saving..." : "Save Search"}</span>
+            </button>
+          )}
 
           <div className="hidden h-10 items-center rounded-full border border-line bg-white p-1 lg:inline-flex">
             <button

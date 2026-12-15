@@ -19,6 +19,7 @@ from .paystack import SALE_PROMOTION_TIERS, PaystackService
 # Statuses that hold a host/property slot (expired, declined, cancelled, completed, no_show, rebooked do not).
 ACTIVE_SLOT_STATUSES = (
     "pending_advertiser",
+    "reschedule_proposed",
     "requested",
     "awaiting_payment",
     "payment_failed",
@@ -29,6 +30,7 @@ PAYABLE_STATUSES = ("awaiting_payment", "payment_failed")
 CONFIRMED_VIEWING_STATUSES = ("paid", "confirmed")
 CANCELLABLE_STATUSES = (
     "pending_advertiser",
+    "reschedule_proposed",
     "requested",
     "awaiting_payment",
     "payment_failed",
@@ -202,7 +204,7 @@ def accept_inspection_booking(
             detail="This booking request expired before a response was received.",
         )
 
-    if item.status not in {"pending_advertiser", "requested"}:
+    if item.status not in {"pending_advertiser", "reschedule_proposed", "requested"}:
         raise HTTPException(
             status_code=400,
             detail=f"Cannot accept booking from '{item.status}' status",

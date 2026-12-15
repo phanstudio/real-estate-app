@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Calendar, Check, Flag, HandCoins, Star, X } from "lucide-react";
-import { GlassBentoCard, Modal, PageHeader, StatusPill } from "../../components/ui";
+import { Calendar, Check, Clock, Flag, HandCoins, Star, X } from "lucide-react";
+import { CurrencyInput, GlassBentoCard, Modal, PageHeader, StatusPill } from "../../components/ui";
 import { MarkOfferPaidModal } from "../../features/deals";
 import { inspectionsApi, offersApi, reviewsApi, type ReviewItem } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
@@ -13,6 +13,12 @@ export function StudioDealsPage() {
   const [inspections, setInspections] = useState<Inspection[]>([]);
   const [agentReviews, setAgentReviews] = useState<ReviewItem[]>([]);
   const [payingOffer, setPayingOffer] = useState<Offer | null>(null);
+  const [counterOffer, setCounterOffer] = useState<Offer | null>(null);
+  const [counterAmount, setCounterAmount] = useState<number | undefined>(undefined);
+  const [counterMessage, setCounterMessage] = useState("");
+  const [proposingInsp, setProposingInsp] = useState<Inspection | null>(null);
+  const [proposedDateTime, setProposedDateTime] = useState("");
+  const [proposedNote, setProposedNote] = useState("");
   const [cancellingInsp, setCancellingInsp] = useState<Inspection | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelIsNoShow, setCancelIsNoShow] = useState(false);
@@ -22,6 +28,7 @@ export function StudioDealsPage() {
   const [decliningInsp, setDecliningInsp] = useState<Inspection | null>(null);
   const [declineReason, setDeclineReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [toast, setToast] = useState("");
   const [error, setError] = useState("");
   const [sectionLimits, setSectionLimits] = useState({ offers: 5, inspections: 5, reviews: 5 });
   const bumpLimit = (key: "offers" | "inspections" | "reviews") =>
@@ -43,6 +50,11 @@ export function StudioDealsPage() {
     <div className="space-y-4 sm:space-y-6">
       <PageHeader title="Offers & Viewings" description="Respond to offers and viewing requests." />
 
+      {toast && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+          {toast}
+        </div>
+      )}
       {error && (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-danger">
           {error}
@@ -61,17 +73,53 @@ export function StudioDealsPage() {
                 className="flex flex-col justify-between gap-3 rounded-2xl border border-line bg-white/80 p-4 sm:flex-row sm:items-center"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <StatusPill status={offer.status} />
                     <span className="font-mono text-sm font-semibold text-ink">
                       {formatNaira(offer.offered_amount_ngn)}
                     </span>
+                    {offer.status === "countered" && offer.counter_amount_ngn && (
+                      <span className="rounded-md bg-amber-50 px-2 py-0.5 font-mono text-xs font-semibold text-amber-900">
+                        Countered: {formatNaira(offer.counter_amount_ngn)}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-sm font-medium text-ink">{offer.property?.title}</p>
                   <p className="text-xs text-ink-muted">
                     Customer: {offer.customer?.name} ({offer.customer?.phone || offer.customer?.email})
                   </p>
                   {offer.message && <p className="mt-1 text-xs text-ink-faint">&ldquo;{offer.message}&rdquo;</p>}
+                  {offer.status === "accepted" && (
+                    <p className="mt-1 text-xs text-amber-800">
+                      Awaiting buyer bank transfer proof, or record an offline settlement below.
+                    </p>
+                  )}
+                  {offer.status === "countered" && (
+                    <p className="mt-1 text-xs text-ink-muted">
+                      Waiting for buyer response
+                      {offer.counter_message ? `: "${offer.counter_message}"` : "."}
+                    </p>
+                  )}
+                  {offer.status === "payment_pending_verification" && (
+                    <div className="mt-2 space-y-1 rounded-xl border border-line bg-stone/60 px-3 py-2 text-xs">
+                      <p className="text-ink-muted">
+                        Transfer Ref:{" "}
+                        <strong className="font-mono text-ink">
+                          {offer.payment_reference_note || "Submitted"}
+                        </strong>
+                      </p>
+                      {offer.proof_url && (
+                        <a
+                          href={offer.proof_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block font-medium text-ink underline"
+                        >
+                          View Buyer Receipt
+                        </a>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2">
@@ -83,6 +131,7 @@ export function StudioDealsPage() {
                           setError("");
                           try {
                             await offersApi.updateStatus(offer.id, { status: "accepted" });
+                            setToast("Offer accepted. Buyer can now submit transfer proof.");
                             load();
                           } catch (err) {
                             setError(err instanceof Error ? err.message : "Could not accept offer");
@@ -94,30 +143,68 @@ export function StudioDealsPage() {
                       </button>
                       <button
                         type="button"
+                        onClick={() => {
+                          setCounterOffer(offer);
+                          setCounterAmount(offer.offered_amount_ngn);
+                          setCounterMessage("");
+                          setError("");
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-stone"
+                      >
+                        Counter Offer
+                      </button>
+                      <button
+                        type="button"
                         onClick={async () => {
                           setError("");
                           try {
                             await offersApi.updateStatus(offer.id, { status: "declined" });
+                            setToast("Offer declined.");
                             load();
                           } catch (err) {
                             setError(err instanceof Error ? err.message : "Could not decline offer");
                           }
                         }}
-                        className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs text-danger"
+                        className="inline-flex items-center gap-1 rounded-full border border-line px-3 py-1.5 text-xs text-danger hover:bg-red-50"
                       >
                         <X size={12} /> Decline
                       </button>
                     </>
                   )}
-                  {(offer.status === "accepted" || offer.status === "submitted") && (
+                  {offer.status === "accepted" && (
                     <button
                       type="button"
                       onClick={() => setPayingOffer(offer)}
-                      className="rounded-full border border-amber-300 bg-amber-50 px-3.5 py-1.5 text-xs font-medium text-amber-900"
+                      className="rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-stone"
                     >
-                      Mark Paid → Admin Verify
+                      Record Offline Payment Proof
                     </button>
                   )}
+                  {offer.status === "payment_pending_verification" &&
+                    (offer.partner_confirmed_receipt ? (
+                      <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-800">
+                        Receipt Confirmed · Awaiting Admin Finalization
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setError("");
+                          try {
+                            await offersApi.confirmReceipt(offer.id);
+                            setToast("Payment receipt confirmed. Admin can now finalize this deal.");
+                            load();
+                          } catch (err) {
+                            setError(
+                              err instanceof Error ? err.message : "Could not confirm receipt",
+                            );
+                          }
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+                      >
+                        <Check size={12} /> Confirm Payment Received
+                      </button>
+                    ))}
                 </div>
               </div>
             ))}
@@ -173,6 +260,11 @@ export function StudioDealsPage() {
                       Respond by {formatDateTime(insp.response_deadline)}
                     </p>
                   )}
+                  {insp.status === "reschedule_proposed" && insp.proposed_scheduled_at && (
+                    <p className="mt-0.5 text-[11px] text-amber-900">
+                      Proposed new time: {formatDateTime(insp.proposed_scheduled_at)} (waiting for buyer response)
+                    </p>
+                  )}
                   {isAwaitingPayment && insp.payment_deadline && (
                     <p className="mt-0.5 text-[11px] text-indigo-800">
                       Waiting for renter payment ({formatNaira(insp.total_fee_ngn)}) by{" "}
@@ -215,6 +307,20 @@ export function StudioDealsPage() {
                         <X size={12} /> Decline
                       </button>
                     </>
+                  )}
+                  {(isPendingResponse || isConfirmedViewing) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setProposingInsp(insp);
+                        setProposedDateTime("");
+                        setProposedNote("");
+                        setError("");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-stone"
+                    >
+                      <Clock size={12} /> Propose New Time
+                    </button>
                   )}
                   {isConfirmedViewing && (
                     <button
@@ -285,6 +391,18 @@ export function StudioDealsPage() {
                     <span className="text-xs font-medium text-ink">{rev.property?.title}</span>
                   </div>
                   <p className="mt-1 text-xs text-ink-muted">{rev.comment}</p>
+                  {rev.tags && rev.tags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {rev.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full bg-stone px-2.5 py-0.5 text-[10px] font-medium text-ink-muted"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 {rev.has_open_dispute ? (
                   <span className="rounded-full bg-amber-50 px-3 py-1 text-[11px] font-medium text-amber-900">
@@ -326,8 +444,156 @@ export function StudioDealsPage() {
       <MarkOfferPaidModal
         offer={payingOffer}
         onClose={() => setPayingOffer(null)}
-        onSuccess={load}
+        onSuccess={() => {
+          setToast("Payment proof recorded for admin verification.");
+          load();
+        }}
       />
+
+      <Modal
+        open={Boolean(counterOffer)}
+        onClose={() => !submitting && setCounterOffer(null)}
+        title="Send Counter-Offer"
+        subtitle={counterOffer?.property?.title ?? ""}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!counterOffer || !counterAmount || counterAmount <= 0 || submitting) return;
+            setSubmitting(true);
+            setError("");
+            try {
+              await offersApi.counter(counterOffer.id, {
+                counter_amount_ngn: counterAmount,
+                message: counterMessage.trim(),
+              });
+              setCounterOffer(null);
+              setToast("Counter-offer sent to buyer.");
+              load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not send counter-offer");
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">Counter Price (NGN)</span>
+            <CurrencyInput
+              required
+              allowEmpty
+              min={1000}
+              value={counterAmount ?? ""}
+              onChange={(v) => setCounterAmount(v === "" ? undefined : v)}
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">
+              Message to Buyer <span className="font-normal text-ink-faint">(Optional)</span>
+            </span>
+            <textarea
+              rows={3}
+              value={counterMessage}
+              onChange={(e) => setCounterMessage(e.target.value)}
+              placeholder="Explain the adjusted terms or payment schedule..."
+              className="input-field"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setCounterOffer(null)}
+              className="rounded-xl border border-line px-4 py-2 text-xs text-ink-muted"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-ink px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+            >
+              {submitting ? "Sending..." : "Send Counter-Offer"}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal
+        open={Boolean(proposingInsp)}
+        onClose={() => !submitting && setProposingInsp(null)}
+        title="Propose Another Viewing Time"
+        subtitle={proposingInsp?.property?.title ?? ""}
+      >
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!proposingInsp || !proposedDateTime || submitting) return;
+            const parsed = new Date(proposedDateTime);
+            if (Number.isNaN(parsed.getTime()) || parsed.getTime() <= Date.now()) {
+              setError("Proposed viewing time must be in the future.");
+              return;
+            }
+            setSubmitting(true);
+            setError("");
+            try {
+              await inspectionsApi.proposeTime(proposingInsp.id, {
+                scheduled_at: parsed.toISOString(),
+                note: proposedNote.trim(),
+              });
+              setProposingInsp(null);
+              setToast("Proposed new viewing time sent to customer.");
+              load();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : "Could not propose new time");
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          className="space-y-4"
+        >
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">Proposed Date &amp; Time</span>
+            <input
+              type="datetime-local"
+              required
+              value={proposedDateTime}
+              onChange={(e) => setProposedDateTime(e.target.value)}
+              className="input-field font-mono tabular-nums"
+            />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-xs font-medium text-ink">
+              Note for Customer <span className="font-normal text-ink-faint">(Optional)</span>
+            </span>
+            <textarea
+              rows={2}
+              value={proposedNote}
+              onChange={(e) => setProposedNote(e.target.value)}
+              placeholder="e.g. Keys are available from 2 PM..."
+              className="input-field"
+            />
+          </label>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => setProposingInsp(null)}
+              className="rounded-xl border border-line px-4 py-2 text-xs text-ink-muted"
+            >
+              Back
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="rounded-xl bg-ink px-4 py-2 text-xs font-medium text-white disabled:opacity-50"
+            >
+              {submitting ? "Sending..." : "Send Proposed Time"}
+            </button>
+          </div>
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(cancellingInsp)}

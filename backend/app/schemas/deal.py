@@ -19,6 +19,7 @@ class PropertyTiny(SQLModel):
     area: str
     price_ngn: int
     inspection_fee_ngn: int = 0
+    inspection_mode: str = "optional"
     status: str
     cover_image: Optional[str] = None
     cover_thumbnail: Optional[str] = None
@@ -37,6 +38,15 @@ class OfferStatusUpdate(SQLModel):
     proof_url: Optional[str] = Field(default=None, max_length=1000)
 
 
+class OfferCounterRequest(SQLModel):
+    counter_amount_ngn: int = Field(gt=0)
+    message: str = Field(default="", max_length=2000)
+
+
+class OfferProofRevisionRequest(SQLModel):
+    notes: str = Field(min_length=1, max_length=1000)
+
+
 class OfferRead(SQLModel):
     id: str
     property_id: str
@@ -52,6 +62,13 @@ class OfferRead(SQLModel):
     proof_url: Optional[str] = None
     status: str
     marked_paid_by_id: Optional[str] = None
+    counter_amount_ngn: Optional[int] = None
+    counter_by_id: Optional[str] = None
+    counter_message: str = ""
+    counter_at: Optional[datetime] = None
+    partner_confirmed_receipt: bool = False
+    partner_confirmed_receipt_at: Optional[datetime] = None
+    proof_revision_note: str = ""
     created_at: datetime
     updated_at: datetime
     property: Optional[PropertyTiny] = None
@@ -59,8 +76,8 @@ class OfferRead(SQLModel):
     landlord: Optional[UserSummary] = None
     agent: Optional[UserSummary] = None
 
-    @field_serializer("created_at", "updated_at")
-    def _ser_dt(self, dt: datetime) -> Optional[str]:
+    @field_serializer("counter_at", "partner_confirmed_receipt_at", "created_at", "updated_at")
+    def _ser_dt(self, dt: Optional[datetime]) -> Optional[str]:
         return format_utc_iso(dt)
 
 
@@ -87,7 +104,9 @@ class TransactionDirectCreate(SQLModel):
     service_charge_ngn: int = Field(default=0, ge=0)
     payment_method: Literal["bank_transfer", "escrow", "cheque", "cash_receipt"] = "bank_transfer"
     payment_reference: str = Field(default="", max_length=200)
+    proof_url: Optional[str] = Field(default=None, max_length=1000)
     notes: str = Field(default="", max_length=2000)
+    closed_at: Optional[datetime] = None
 
 
 class TransactionRead(SQLModel):
@@ -108,6 +127,7 @@ class TransactionRead(SQLModel):
     total_paid_ngn: int
     payment_method: str
     payment_reference: str
+    proof_url: Optional[str] = None
     notes: str
     closed_at: datetime
     property: Optional[PropertyTiny] = None
@@ -139,6 +159,11 @@ class InspectionAcceptRequest(SQLModel):
 
 class InspectionDeclineRequest(SQLModel):
     reason: str = Field(default="", max_length=1000)
+
+
+class InspectionProposeTimeRequest(SQLModel):
+    scheduled_at: datetime
+    note: str = Field(default="", max_length=1000)
 
 
 class BookingPaymentInitRequest(SQLModel):
@@ -238,6 +263,11 @@ class InspectionRead(SQLModel):
     mode: str
     status: str
     notes: str
+    proposed_scheduled_at: Optional[datetime] = None
+    proposed_by_role: Optional[str] = None
+    proposal_note: str = ""
+    customer_confirmed_at: Optional[datetime] = None
+    host_confirmed_at: Optional[datetime] = None
     response_deadline: Optional[datetime] = None
     accepted_at: Optional[datetime] = None
     payment_deadline: Optional[datetime] = None
@@ -270,6 +300,9 @@ class InspectionRead(SQLModel):
 
     @field_serializer(
         "scheduled_at",
+        "proposed_scheduled_at",
+        "customer_confirmed_at",
+        "host_confirmed_at",
         "response_deadline",
         "accepted_at",
         "payment_deadline",

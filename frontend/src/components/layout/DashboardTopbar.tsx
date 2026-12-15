@@ -27,6 +27,8 @@ const PAGE_TITLES: [RegExp, string][] = [
   [/^\/studio\/kyc/, "Identity Verification"],
   [/^\/account/, "My Portal"],
   [/^\/messages/, "Messages"],
+  [/^\/notifications/, "Notifications"],
+  [/^\/settings/, "Profile & Settings"],
 ];
 
 function pageTitleFor(pathname: string): string {
@@ -110,12 +112,18 @@ export function DashboardTopbar({ onOpenMobileMenu }: DashboardTopbarProps) {
           </Link>
         )}
         {user && (
-          <span
-            title={user.name}
-            className="hidden h-9 w-9 items-center justify-center rounded-full bg-brand text-[11px] font-semibold text-white lg:inline-flex"
+          <Link
+            to="/settings"
+            title="Profile & Settings"
+            aria-label="Profile & Settings"
+            className="hidden h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand text-[11px] font-semibold text-white transition-opacity hover:opacity-90 lg:inline-flex"
           >
-            {initials(user.name)}
-          </span>
+            {user.avatar_url ? (
+              <img src={user.avatar_url} alt={user.name} className="h-full w-full object-cover" />
+            ) : (
+              initials(user.name)
+            )}
+          </Link>
         )}
       </div>
     </header>

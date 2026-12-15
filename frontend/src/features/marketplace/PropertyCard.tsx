@@ -24,9 +24,9 @@ export function PropertyCard({ property, onToggleSave }: PropertyCardProps) {
   return (
     <Link
       to={`/properties/${property.slug}`}
-      className="surface-card group flex flex-col overflow-hidden rounded-3xl bg-white hover:-translate-y-0.5"
+      className="surface-card group flex flex-col rounded-3xl bg-white hover:-translate-y-0.5"
     >
-      <div className="relative aspect-[4/3] overflow-hidden bg-stone">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-t-3xl bg-stone">
         {cover && !imgFailed ? (
           <img
             src={cover}

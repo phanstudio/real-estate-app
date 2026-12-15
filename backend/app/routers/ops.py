@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlmodel import Field, Session, SQLModel, func, select
+from sqlmodel import Field, Session, SQLModel, func, or_, select
 
 from ..database import get_session
 from ..models.ops import AgentCancellationLog, OpsReviewCase, OpsSettings
@@ -60,6 +60,7 @@ class OpsReviewCaseRead(SQLModel):
     outcome: Optional[str] = None
     resolution_notes: str
     reviewed_by_id: Optional[str] = None
+    reviewed_by_name: Optional[str] = None
     created_at: datetime
     resolved_at: Optional[datetime] = None
     agent: Optional[UserSummary] = None
@@ -88,6 +89,7 @@ class AgentOpsRecordRead(SQLModel):
     cancellations_total: int
     cancellation_logs: List[AgentCancellationLogRead]
     open_cases_count: int
+    prior_cases: List[OpsReviewCaseRead] = []
 
 
 def _get_settings(session: Session) -> OpsSettings:
@@ -145,6 +147,8 @@ class OpsQueueCounts(SQLModel):
     reviews_published: int
     reviews_removed: int
     payments_flagged_reconciliation: int = 0
+    payments_resolved_reconciliation: int = 0
+    payments_all_reconciliation: int = 0
 
 
 @router.get("/queue-counts", response_model=OpsQueueCounts)
@@ -166,6 +170,12 @@ def get_ops_queue_counts(
     flagged_payments = session.exec(
         select(func.count(Payment.id)).where(Payment.reconciliation_status == "flagged")
     ).one()
+    resolved_payments = session.exec(
+        select(func.count(Payment.id)).where(Payment.reconciliation_status.in_(["refund_marked", "honor_booking", "dismissed", "resolved"]))
+    ).one()
+    all_recon_payments = session.exec(
+        select(func.count(Payment.id)).where(Payment.reconciliation_status != "none")
+    ).one()
     return OpsQueueCounts(
         cases_open=int(case_counts.get("open", 0)),
         cases_resolved=int(case_counts.get("resolved", 0)),
@@ -174,6 +184,8 @@ def get_ops_queue_counts(
         reviews_published=int(review_counts.get("published", 0)),
         reviews_removed=int(review_counts.get("removed", 0)),
         payments_flagged_reconciliation=int(flagged_payments or 0),
+        payments_resolved_reconciliation=int(resolved_payments or 0),
+        payments_all_reconciliation=int(all_recon_payments or 0),
     )
 
 
@@ -181,6 +193,7 @@ def get_ops_queue_counts(
 def list_ops_cases(
     status: Optional[str] = None,
     trigger_type: Optional[str] = None,
+    q: Optional[str] = Query(default=None, max_length=120),
     limit: int = Query(default=100, ge=1, le=300),
     offset: int = Query(default=0, ge=0),
     _: User = Depends(require_permission("ops.review")),
@@ -191,6 +204,24 @@ def list_ops_cases(
         stmt = stmt.where(OpsReviewCase.status == status)
     if trigger_type:
         stmt = stmt.where(OpsReviewCase.trigger_type == trigger_type)
+    term = (q or "").strip().lower()
+    if term:
+        matching_user_ids = session.exec(
+            select(User.id).where(
+                or_(
+                    func.lower(User.name).like(f"%{term}%"),
+                    func.lower(User.email).like(f"%{term}%"),
+                )
+            )
+        ).all()
+        conds = [
+            func.lower(OpsReviewCase.summary).like(f"%{term}%"),
+            func.lower(OpsReviewCase.trigger_type).like(f"%{term}%"),
+            func.lower(OpsReviewCase.resolution_notes).like(f"%{term}%"),
+        ]
+        if matching_user_ids:
+            conds.append(OpsReviewCase.agent_id.in_(matching_user_ids))
+        stmt = stmt.where(or_(*conds))
     stmt = stmt.order_by(OpsReviewCase.created_at.desc()).offset(offset).limit(limit)
     rows = session.exec(stmt).all()
 
@@ -218,7 +249,7 @@ def list_ops_cases(
         if review_ids
         else {}
     )
-    user_ids = [r.agent_id for r in rows] + [rev.customer_id for rev in reviews_map.values()]
+    user_ids = [r.agent_id for r in rows] + [r.reviewed_by_id for r in rows if r.reviewed_by_id] + [rev.customer_id for rev in reviews_map.values()]
     users = load_users_map(session, user_ids)
     props = load_properties_map(session, [rev.property_id for rev in reviews_map.values()])
 
@@ -251,6 +282,7 @@ def list_ops_cases(
                 outcome=r.outcome,
                 resolution_notes=r.resolution_notes,
                 reviewed_by_id=r.reviewed_by_id,
+                reviewed_by_name=users[r.reviewed_by_id].name if r.reviewed_by_id and r.reviewed_by_id in users else None,
                 created_at=r.created_at,
                 resolved_at=r.resolved_at,
                 agent=to_user_summary(users.get(r.agent_id)),
@@ -384,12 +416,14 @@ def get_agent_ops_record(
         .where(AgentCancellationLog.agent_id == agent.id)
         .order_by(AgentCancellationLog.created_at.desc())
     ).all()
-    open_cases = session.exec(
-        select(OpsReviewCase).where(
-            OpsReviewCase.agent_id == agent.id,
-            OpsReviewCase.status == "open",
-        )
+    all_cases = session.exec(
+        select(OpsReviewCase)
+        .where(OpsReviewCase.agent_id == agent.id)
+        .order_by(OpsReviewCase.created_at.desc())
+        .limit(20)
     ).all()
+    open_cases = [c for c in all_cases if c.status == "open"]
+    reviewer_map = load_users_map(session, [c.reviewed_by_id for c in all_cases if c.reviewed_by_id])
     return AgentOpsRecordRead(
         agent=to_user_summary(agent),  # type: ignore[arg-type]
         warning_count=agent.warning_count,
@@ -398,4 +432,21 @@ def get_agent_ops_record(
         cancellations_total=len(logs),
         cancellation_logs=[AgentCancellationLogRead.model_validate(l) for l in logs],
         open_cases_count=len(open_cases),
+        prior_cases=[
+            OpsReviewCaseRead(
+                id=c.id,
+                agent_id=c.agent_id,
+                trigger_type=c.trigger_type,
+                status=c.status,
+                summary=c.summary,
+                related_entity_id=c.related_entity_id,
+                outcome=c.outcome,
+                resolution_notes=c.resolution_notes,
+                reviewed_by_id=c.reviewed_by_id,
+                reviewed_by_name=reviewer_map[c.reviewed_by_id].name if c.reviewed_by_id and c.reviewed_by_id in reviewer_map else None,
+                created_at=c.created_at,
+                resolved_at=c.resolved_at,
+            )
+            for c in all_cases
+        ],
     )

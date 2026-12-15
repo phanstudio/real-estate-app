@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { ShieldCheck, Sliders, Star, UserX } from "lucide-react";
-import { Drawer, PageHeader, PaginationBar, SegmentedControl, StatusPill } from "../../components/ui";
+import { Link, useSearchParams } from "react-router-dom";
+import { Search, ShieldCheck, Sliders, Star, UserX } from "lucide-react";
+import { CurrencyInput, Drawer, PageHeader, PaginationBar, SegmentedControl, StatusPill } from "../../components/ui";
 import { opsApi, paymentsApi, reviewsApi, usersApi, type AgentOpsRecord, type OpsQueueCounts, type OpsReviewCase, type OpsSettings, type ReviewItem } from "../../lib/api";
 import { cn, formatDateTime, formatNaira } from "../../lib/format";
 import type { ReconciliationPayment } from "../../types";
@@ -56,6 +56,8 @@ export function AdminOpsQueuePage() {
 
   const [counts, setCounts] = useState<OpsQueueCounts | null>(null);
   const [caseFilter, setCaseFilter] = useState<CaseFilter>("open");
+  const [caseTrigger, setCaseTrigger] = useState<string>("");
+  const [caseQuery, setCaseQuery] = useState<string>("");
   const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("");
   const [reconFilter, setReconFilter] = useState<ReconciliationFilter>("flagged");
   const [page, setPage] = useState(1);
@@ -86,6 +88,8 @@ export function AdminOpsQueuePage() {
         tab === "cases"
           ? opsApi.listCases({
               ...(caseFilter === "all" ? {} : { status: caseFilter }),
+              ...(caseTrigger ? { trigger_type: caseTrigger } : {}),
+              ...(caseQuery.trim() ? { q: caseQuery.trim() } : {}),
               limit: PAGE_SIZE,
               offset,
             })
@@ -112,7 +116,7 @@ export function AdminOpsQueuePage() {
     } finally {
       if (id === requestId.current) setLoading(false);
     }
-  }, [tab, caseFilter, reviewFilter, reconFilter, page]);
+  }, [tab, caseFilter, caseTrigger, caseQuery, reviewFilter, reconFilter, page]);
 
   useEffect(() => {
     void load();
@@ -140,6 +144,12 @@ export function AdminOpsQueuePage() {
     payment: ReconciliationPayment,
     action: "refund_marked" | "honor_booking" | "dismiss",
   ) {
+    if (
+      action === "refund_marked" &&
+      !window.confirm(`Mark payment ${payment.reference} (${formatNaira(payment.amount_ngn)}) as refunded?`)
+    ) {
+      return;
+    }
     setError("");
     setBusyKey(`recon:${payment.id}`);
     try {
@@ -167,6 +177,9 @@ export function AdminOpsQueuePage() {
     if (outcome === "suspend" && !window.confirm(`Suspend ${name}? They will be signed out and hidden from customers.`)) {
       return;
     }
+    if (outcome === "lower_ranking" && !window.confirm(`Apply a search ranking penalty to ${name}?`)) {
+      return;
+    }
     if (outcome === "remove_review" && !window.confirm("Remove this review from the listing and agent profile?")) {
       return;
     }
@@ -184,6 +197,9 @@ export function AdminOpsQueuePage() {
   }
 
   async function handleModerate(reviewId: string, decision: "publish" | "hold" | "remove") {
+    if (decision === "remove" && !window.confirm("Permanently remove this review from public listings?")) {
+      return;
+    }
     setError("");
     setBusyKey(`review:${reviewId}`);
     try {
@@ -253,7 +269,7 @@ export function AdminOpsQueuePage() {
       });
       setSettings(updated);
       setSettingsDraft(null);
-      setToast("Flagging rules updated.");
+      setToast("Ops and booking rules updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not update the flagging rules");
     } finally {
@@ -268,7 +284,9 @@ export function AdminOpsQueuePage() {
         ? reviewTotal(counts, reviewFilter)
         : reconFilter === "flagged"
           ? (counts?.payments_flagged_reconciliation ?? reconPayments.length)
-          : reconPayments.length;
+          : reconFilter === "resolved"
+            ? (counts?.payments_resolved_reconciliation ?? reconPayments.length)
+            : (counts?.payments_all_reconciliation ?? reconPayments.length);
   const rowsShown =
     tab === "cases"
       ? cases.length
@@ -371,13 +389,51 @@ export function AdminOpsQueuePage() {
                 }}
                 options={[
                   { value: "flagged", label: `Flagged${counts ? ` ${flaggedPaymentsCount}` : ""}` },
-                  { value: "resolved", label: "Resolved" },
-                  { value: "all", label: "All" },
+                  {
+                    value: "resolved",
+                    label: `Resolved${counts?.payments_resolved_reconciliation !== undefined ? ` ${counts.payments_resolved_reconciliation}` : ""}`,
+                  },
+                  {
+                    value: "all",
+                    label: `All${counts?.payments_all_reconciliation !== undefined ? ` ${counts.payments_all_reconciliation}` : ""}`,
+                  },
                 ]}
               />
             )}
           </div>
         </div>
+
+        {tab === "cases" && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-stone/30 px-4 py-2.5 sm:px-5">
+            <div className="relative min-w-[200px] flex-1">
+              <Search size={13} className="absolute top-1/2 left-3 -translate-y-1/2 text-ink-faint" />
+              <input
+                type="search"
+                value={caseQuery}
+                onChange={(e) => {
+                  setCaseQuery(e.target.value);
+                  setPage(1);
+                }}
+                placeholder="Search agent name or case summary..."
+                className="input-field py-1.5 pl-8 text-xs"
+              />
+            </div>
+            <select
+              aria-label="Filter by trigger type"
+              value={caseTrigger}
+              onChange={(e) => {
+                setCaseTrigger(e.target.value);
+                setPage(1);
+              }}
+              className="input-field w-full py-1.5 text-xs sm:w-48"
+            >
+              <option value="">All trigger types</option>
+              <option value="cancellation_pattern">Cancellations</option>
+              <option value="low_rating_trend">Low ratings</option>
+              <option value="review_dispute">Review dispute</option>
+            </select>
+          </div>
+        )}
 
         <div className={cn("p-3 sm:p-4 transition-opacity", loading && "opacity-60")}>
           {!loading && rowsShown === 0 ? (
@@ -513,6 +569,33 @@ export function AdminOpsQueuePage() {
                 </ul>
               )}
             </div>
+
+            {record.prior_cases && record.prior_cases.length > 0 && (
+              <div>
+                <h4 className="mb-2 text-xs font-semibold text-ink">
+                  Ops Case History ({record.prior_cases.length})
+                </h4>
+                <ul className="divide-y divide-line rounded-xl border border-line">
+                  {record.prior_cases.map((pc) => (
+                    <li key={pc.id} className="space-y-1 px-3 py-2.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-ink">
+                          {TRIGGER_LABELS[pc.trigger_type] ?? pc.trigger_type.replaceAll("_", " ")}
+                        </span>
+                        <StatusPill status={pc.status} />
+                      </div>
+                      <p className="text-ink-muted">{pc.summary}</p>
+                      {pc.outcome && (
+                        <p className="text-[11px] text-emerald-800">
+                          Outcome: {OUTCOME_LABELS[pc.outcome] ?? pc.outcome.replaceAll("_", " ")}
+                          {pc.reviewed_by_name ? ` by ${pc.reviewed_by_name}` : ""}
+                        </p>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </Drawer>
@@ -520,72 +603,88 @@ export function AdminOpsQueuePage() {
       <Drawer
         open={settingsDraft !== null}
         onClose={() => setSettingsDraft(null)}
-        title="Flagging rules"
-        subtitle="When an agent crosses either rule, a case opens here."
+        title="Ops & Booking Configuration"
+        subtitle="Manage trust flagging thresholds separately from customer booking deadlines and fees."
       >
         {settingsDraft && (
-          <form onSubmit={handleSaveSettings} className="space-y-5">
-            <fieldset className="space-y-3">
-              <legend className="text-xs font-semibold text-ink">Cancellations</legend>
-              <div className="grid grid-cols-2 gap-3">
+          <form onSubmit={handleSaveSettings} className="space-y-6">
+            <div className="space-y-4 rounded-2xl border border-line bg-stone/35 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink">
+                Trust &amp; Safety Flagging Rules
+              </p>
+              <fieldset className="space-y-3">
+                <legend className="text-xs font-semibold text-ink">Cancellations</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <NumberField
+                    label="Cancellations"
+                    min={1}
+                    value={settingsDraft.cancellation_threshold_count}
+                    onChange={(v) => setSettingsDraft({ ...settingsDraft, cancellation_threshold_count: v })}
+                  />
+                  <NumberField
+                    label="Within (days)"
+                    min={1}
+                    value={settingsDraft.cancellation_window_days}
+                    onChange={(v) => setSettingsDraft({ ...settingsDraft, cancellation_window_days: v })}
+                  />
+                </div>
+              </fieldset>
+              <fieldset className="space-y-3">
+                <legend className="text-xs font-semibold text-ink">Ratings</legend>
+                <div className="grid grid-cols-2 gap-3">
+                  <NumberField
+                    label="Average at or below"
+                    min={1}
+                    max={5}
+                    step={0.1}
+                    value={settingsDraft.low_rating_threshold}
+                    onChange={(v) => setSettingsDraft({ ...settingsDraft, low_rating_threshold: v })}
+                  />
+                  <NumberField
+                    label="Minimum reviews"
+                    min={1}
+                    value={settingsDraft.low_rating_min_reviews}
+                    onChange={(v) => setSettingsDraft({ ...settingsDraft, low_rating_min_reviews: v })}
+                  />
+                </div>
+              </fieldset>
+            </div>
+
+            <div className="space-y-4 rounded-2xl border border-line bg-white p-4">
+              <p className="text-xs font-semibold uppercase tracking-wider text-ink">
+                Booking &amp; Platform Settings
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <NumberField
-                  label="Cancellations"
-                  min={1}
-                  value={settingsDraft.cancellation_threshold_count}
-                  onChange={(v) => setSettingsDraft({ ...settingsDraft, cancellation_threshold_count: v })}
-                />
-                <NumberField
-                  label="Within (days)"
-                  min={1}
-                  value={settingsDraft.cancellation_window_days}
-                  onChange={(v) => setSettingsDraft({ ...settingsDraft, cancellation_window_days: v })}
-                />
-              </div>
-            </fieldset>
-            <fieldset className="space-y-3">
-              <legend className="text-xs font-semibold text-ink">Ratings</legend>
-              <div className="grid grid-cols-2 gap-3">
-                <NumberField
-                  label="Average at or below"
-                  min={1}
-                  max={5}
-                  step={0.1}
-                  value={settingsDraft.low_rating_threshold}
-                  onChange={(v) => setSettingsDraft({ ...settingsDraft, low_rating_threshold: v })}
-                />
-                <NumberField
-                  label="Minimum reviews"
-                  min={1}
-                  value={settingsDraft.low_rating_min_reviews}
-                  onChange={(v) => setSettingsDraft({ ...settingsDraft, low_rating_min_reviews: v })}
-                />
-              </div>
-            </fieldset>
-            <fieldset className="space-y-3">
-              <legend className="text-xs font-semibold text-ink">Booking Deadlines &amp; Platform Fee</legend>
-              <div className="grid grid-cols-3 gap-3">
-                <NumberField
-                  label="Response (hrs)"
+                  label="Host response window (hrs)"
                   min={1}
                   max={168}
                   value={settingsDraft.booking_response_window_hours}
                   onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_response_window_hours: v })}
                 />
                 <NumberField
-                  label="Payment (hrs)"
+                  label="Renter payment window (hrs)"
                   min={1}
                   max={168}
                   value={settingsDraft.booking_payment_window_hours}
                   onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_payment_window_hours: v })}
                 />
-                <NumberField
-                  label="Platform fee (₦)"
+              </div>
+              <label className="block space-y-1">
+                <span className="text-[11px] text-ink-muted">Platform viewing booking fee (NGN)</span>
+                <CurrencyInput
                   min={0}
                   value={settingsDraft.booking_platform_fee_ngn}
-                  onChange={(v) => setSettingsDraft({ ...settingsDraft, booking_platform_fee_ngn: v })}
+                  onChange={(v) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      booking_platform_fee_ngn: Number(v) || 0,
+                    })
+                  }
                 />
-              </div>
-            </fieldset>
+              </label>
+            </div>
+
             <div className="flex justify-end gap-2 border-t border-line pt-4">
               <button
                 type="button"
@@ -595,7 +694,7 @@ export function AdminOpsQueuePage() {
                 Cancel
               </button>
               <button type="submit" disabled={busyKey === "settings"} className={cn(btn, "bg-ink text-white hover:opacity-90")}>
-                {busyKey === "settings" ? "Saving…" : "Save rules"}
+                {busyKey === "settings" ? "Saving..." : "Save settings"}
               </button>
             </div>
           </form>
@@ -680,7 +779,7 @@ function CaseCard({
           disabled={recordLoading}
           className="shrink-0 text-xs font-medium text-ink underline underline-offset-2 disabled:opacity-50"
         >
-          {recordLoading ? "Opening…" : "Record"}
+          {recordLoading ? "Opening..." : "Record"}
         </button>
       </div>
 
@@ -696,7 +795,7 @@ function CaseCard({
             </span>
           </div>
           <p className="break-words text-ink-muted">
-            &ldquo;{c.disputed_review.comment}&rdquo; — {c.disputed_review.customer_name}
+            &ldquo;{c.disputed_review.comment}&rdquo; - {c.disputed_review.customer_name}
           </p>
         </blockquote>
       )}
@@ -764,7 +863,9 @@ function CaseCard({
           <span className="font-medium text-emerald-800">
             {OUTCOME_LABELS[c.outcome ?? ""] ?? c.outcome?.replaceAll("_", " ") ?? "Resolved"}
           </span>
-          {c.resolution_notes ? ` — ${c.resolution_notes}` : ""}
+          {c.reviewed_by_name ? ` by ${c.reviewed_by_name}` : ""}
+          {c.resolved_at ? ` (${formatDateTime(c.resolved_at)})` : ""}
+          {c.resolution_notes ? `: ${c.resolution_notes}` : ""}
         </p>
       )}
     </li>
@@ -875,9 +976,18 @@ function ReconciliationCard({
         </div>
       </div>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="truncate text-sm font-semibold text-ink">
-          {payment.property?.title ?? payment.purpose.replaceAll("_", " ")}
-        </p>
+        {payment.property?.slug ? (
+          <Link
+            to={`/properties/${payment.property.slug}`}
+            className="truncate text-sm font-semibold text-ink hover:underline"
+          >
+            {payment.property.title}
+          </Link>
+        ) : (
+          <p className="truncate text-sm font-semibold text-ink">
+            {payment.purpose.replaceAll("_", " ")}
+          </p>
+        )}
         <span className="font-mono text-sm font-semibold text-ink">
           {formatNaira(payment.amount_ngn)}
         </span>
@@ -941,7 +1051,8 @@ function ReconciliationCard({
           <span className="font-medium text-emerald-800">
             {payment.reconciliation_status.replaceAll("_", " ")}
           </span>
-          {payment.reconciliation_notes ? ` — ${payment.reconciliation_notes}` : ""}
+          {payment.reconciled_at ? ` (${formatDateTime(payment.reconciled_at)})` : ""}
+          {payment.reconciliation_notes ? `: ${payment.reconciliation_notes}` : ""}
         </p>
       )}
     </li>

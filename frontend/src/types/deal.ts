@@ -11,6 +11,7 @@ export interface PropertyTiny {
   area: string;
   price_ngn: number;
   inspection_fee_ngn?: number;
+  inspection_mode?: string;
   status: string;
   cover_image?: string | null;
   cover_thumbnail?: string | null;
@@ -18,6 +19,7 @@ export interface PropertyTiny {
 
 export type OfferStatus =
   | "submitted"
+  | "countered"
   | "accepted"
   | "payment_pending_verification"
   | "completed"
@@ -42,6 +44,13 @@ export interface Offer {
   proof_url?: string | null;
   status: OfferStatus;
   marked_paid_by_id?: string | null;
+  counter_amount_ngn?: number | null;
+  counter_by_id?: string | null;
+  counter_message?: string;
+  counter_at?: string | null;
+  partner_confirmed_receipt?: boolean;
+  partner_confirmed_receipt_at?: string | null;
+  proof_revision_note?: string;
   created_at: string;
   updated_at: string;
   property?: PropertyTiny | null;
@@ -68,6 +77,7 @@ export interface Transaction {
   total_paid_ngn: number;
   payment_method: PaymentMethod;
   payment_reference: string;
+  proof_url?: string | null;
   notes: string;
   closed_at: string;
   property?: PropertyTiny | null;
@@ -80,6 +90,7 @@ export interface Transaction {
 export type InspectionMode = "in_person" | "video_call";
 export type InspectionStatus =
   | "pending_advertiser"
+  | "reschedule_proposed"
   | "expired"
   | "declined"
   | "awaiting_payment"
@@ -156,6 +167,11 @@ export interface Inspection {
   mode: InspectionMode;
   status: InspectionStatus;
   notes: string;
+  proposed_scheduled_at?: string | null;
+  proposed_by_role?: string | null;
+  proposal_note?: string;
+  customer_confirmed_at?: string | null;
+  host_confirmed_at?: string | null;
   response_deadline?: string | null;
   accepted_at?: string | null;
   payment_deadline?: string | null;

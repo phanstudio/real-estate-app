@@ -43,6 +43,7 @@ class KycSubmissionRead(SQLModel):
     business_name: Optional[str] = None
     verification_source: str
     status: str
+    nin_verified_by_provider: bool = False
     provider_reference: Optional[str] = None
     provider_error: Optional[str] = None
     reviewer_id: Optional[str] = None
@@ -74,6 +75,7 @@ def _to_read(sub: AdvertiserKycSubmission, user: Optional[User] = None) -> KycSu
         business_name=sub.business_name,
         verification_source=sub.verification_source,
         status=sub.status,
+        nin_verified_by_provider=bool(getattr(sub, "nin_verified_by_provider", False)),
         provider_reference=sub.provider_reference,
         provider_error=sub.provider_error,
         reviewer_id=sub.reviewer_id,
@@ -130,6 +132,7 @@ def submit_kyc(
         business_name=payload.business_name.strip() if payload.business_name else user.agency_name,
         verification_source=check.source,
         status="verified" if check.verified else "pending_manual_review",
+        nin_verified_by_provider=bool(check.verified and payload.id_type == "nin" and check.source == "mono"),
         provider_reference=check.provider_reference,
         provider_error=check.error_reason,
         submitted_at=now,

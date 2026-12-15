@@ -5,6 +5,8 @@ import { RequireAuth } from "./components/layout/RequireAuth";
 import { useRouteMemory } from "./hooks/useRouteMemory";
 import { AuthProvider } from "./lib/auth-context";
 import { CustomerPortalPage } from "./pages/account/CustomerPortalPage";
+import { NotificationsPage } from "./pages/account/NotificationsPage";
+import { ProfileSettingsPage } from "./pages/account/ProfileSettingsPage";
 import { AdminAmenitiesPage } from "./pages/admin/AdminAmenitiesPage";
 import { AdminBuyerLedgerPage } from "./pages/admin/AdminBuyerLedgerPage";
 import { AdminIntegrationsPage } from "./pages/admin/AdminIntegrationsPage";
@@ -93,6 +95,13 @@ export default function App() {
           <Route element={<RequireAuth permission="chat.access" />}>
             <Route path="messages" element={<DashboardLayout />}>
               <Route index element={<MessagesPage />} />
+            </Route>
+          </Route>
+
+          <Route element={<RequireAuth />}>
+            <Route element={<DashboardLayout />}>
+              <Route path="settings" element={<ProfileSettingsPage />} />
+              <Route path="notifications" element={<NotificationsPage />} />
             </Route>
           </Route>
 

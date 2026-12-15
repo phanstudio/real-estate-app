@@ -62,7 +62,9 @@ export function StudioOverviewPage() {
   const firstName = user?.name?.split(" ")[0] ?? "there";
   const newOffers = offers.filter((o) => o.status === "submitted").length;
   const acceptedOffers = offers.filter((o) => o.status === "accepted").length;
-  const viewingRequests = inspections.filter((i) => i.status === "requested").length;
+  const viewingRequests = inspections.filter((i) =>
+    ["pending_advertiser", "requested"].includes(i.status),
+  ).length;
   const kycNeeded = kyc !== undefined && (kyc === null || kyc.status === "rejected") ? 1 : 0;
 
   const todo: AttentionItem[] = [
@@ -85,8 +87,8 @@ export function StudioOverviewPage() {
     },
     {
       key: "paid",
-      label: "Accepted offers to mark paid",
-      hint: "Send payment proof to admin",
+      label: "Accepted offers awaiting buyer proof",
+      hint: "Buyer submits transfer ref or record offline payment",
       count: acceptedOffers,
       to: "/studio/deals",
       icon: <HandCoins size={15} />,

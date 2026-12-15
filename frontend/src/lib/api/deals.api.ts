@@ -26,7 +26,7 @@ export const offersApi = {
   updateStatus: (
     id: string,
     payload: {
-      status: Exclude<OfferStatus, "submitted" | "completed">;
+      status: Exclude<OfferStatus, "submitted" | "countered" | "completed">;
       payment_reference_note?: string;
       proof_url?: string;
     },
@@ -34,6 +34,20 @@ export const offersApi = {
     apiRequest<Offer>(`/api/offers/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  counter: (id: string, payload: { counter_amount_ngn: number; message?: string }) =>
+    apiRequest<Offer>(`/api/offers/${id}/counter`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  acceptCounter: (id: string) =>
+    apiRequest<Offer>(`/api/offers/${id}/accept-counter`, { method: "POST" }),
+  confirmReceipt: (id: string) =>
+    apiRequest<Offer>(`/api/offers/${id}/confirm-receipt`, { method: "POST" }),
+  requestProofRevision: (id: string, notes: string) =>
+    apiRequest<Offer>(`/api/offers/${id}/request-proof-revision`, {
+      method: "POST",
+      body: JSON.stringify({ notes }),
     }),
 };
 
@@ -81,7 +95,9 @@ export const transactionsApi = {
     service_charge_ngn: number;
     payment_method: PaymentMethod;
     payment_reference: string;
+    proof_url?: string;
     notes: string;
+    closed_at?: string;
   }) =>
     apiRequest<Transaction>("/api/transactions", {
       method: "POST",
@@ -90,6 +106,14 @@ export const transactionsApi = {
 };
 
 export const inspectionsApi = {
+  previewFee: (propertyId: string) =>
+    apiRequest<{
+      inspection_mode: string;
+      inspection_fee_ngn: number;
+      platform_fee_ngn: number;
+      total_fee_ngn: number;
+      currency: string;
+    }>(`/api/inspections/fee-preview/${propertyId}`),
   book: (payload: {
     property_id: string;
     scheduled_at: string;
@@ -112,6 +136,15 @@ export const inspectionsApi = {
     apiRequest<Inspection>(`/api/inspections/${id}/decline`, {
       method: "POST",
       body: JSON.stringify({ reason }),
+    }),
+  proposeTime: (id: string, payload: { scheduled_at: string; note?: string }) =>
+    apiRequest<Inspection>(`/api/inspections/${id}/propose-time`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  acceptProposal: (id: string) =>
+    apiRequest<Inspection>(`/api/inspections/${id}/accept-proposal`, {
+      method: "POST",
     }),
   initializePayment: (id: string, callback_url?: string) =>
     apiRequest<{
