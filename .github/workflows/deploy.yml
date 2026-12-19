@@ -14,7 +14,7 @@ jobs:
   
   verify:
     name: Verify backend & build frontend
-    if: github.repository == "schoolunit-nh/real-estate-app"
+    if: github.repository == 'schoolunit-nh/real-estate-app'
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -86,7 +86,7 @@ jobs:
 
     name: Push to cPanel and verify deployment
     needs: verify
-    if: github.repository == "schoolunit-nh/real-estate-app" && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    if: github.repository == 'schoolunit-nh/real-estate-app' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
