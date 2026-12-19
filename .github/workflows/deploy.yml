@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+env:
+  FORK_ONLY: "schoolunit-nh/real-estate-app"
+
 concurrency:
   group: deploy-production
   cancel-in-progress: false
@@ -14,7 +17,7 @@ jobs:
   
   verify:
     name: Verify backend & build frontend
-    if: &fork_only github.repository == 'schoolunit-nh/real-estate-app'
+    if: github.repository == env.FORK_ONLY
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -86,7 +89,7 @@ jobs:
 
     name: Push to cPanel and verify deployment
     needs: verify
-    if: *fork_only && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    if: github.repository == env.FORK_ONLY && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
