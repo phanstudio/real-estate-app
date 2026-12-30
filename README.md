@@ -1,3 +1,11 @@
+# JajaRent website — shared .NET API
+
+The active frontend now connects to the existing JajaRent .NET API used by the mobile app. See [the integration and VPS migration guide](docs/DOTNET_VPS_MIGRATION.md) for supported flows, verification and deployment.
+
+The Python backend and cPanel instructions below are retained as historical reference. They are not part of the VPS deployment and should not be started alongside this frontend.
+
+---
+
 # JajaRent - Nigeri-n Real Estate Platform
 
 A modern, architectural Nigerian real estate marketplace and multi-role management platform built with **React 19 + TypeScript + Tailwind CSS v4** and **FastAPI + SQLModel**.

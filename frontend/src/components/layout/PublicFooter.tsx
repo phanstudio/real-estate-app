@@ -27,16 +27,6 @@ export function PublicFooter() {
                 Annual Rentals
               </Link>
             </li>
-            <li>
-              <Link to="/properties?listing_type=shortlet" className="inline-block py-1 hover:text-ink">
-                Serviced Shortlets
-              </Link>
-            </li>
-            <li>
-              <Link to="/properties?listing_type=off_plan" className="inline-block py-1 hover:text-ink">
-                Off-Plan Developments
-              </Link>
-            </li>
           </ul>
         </div>
 

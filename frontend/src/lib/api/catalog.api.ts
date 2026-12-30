@@ -33,7 +33,7 @@ export interface ReverseGeocodePlace {
   source: string;
 }
 
-export const catalogApi = {
+const legacyCatalogApi = {
   getCatalog: () => apiRequest<CatalogPayload>("/api/catalog/locations"),
   searchPlaces: (q: string, limit = 8, state?: string, signal?: AbortSignal) =>
     apiRequest<{ query: string; places: PlaceSuggestion[] }>(
@@ -49,9 +49,14 @@ export const catalogApi = {
       `/api/catalog/area-suggest${buildQuery({ q, limit })}`,
     ),
   nearestArea: (lat: number, lng: number) =>
-    apiRequest<{ match: { area: string; city: string; state: string; distance_km: number } | null }>(
-      `/api/catalog/nearest-area${buildQuery({ lat, lng })}`,
-    ),
+    apiRequest<{
+      match: {
+        area: string;
+        city: string;
+        state: string;
+        distance_km: number;
+      } | null;
+    }>(`/api/catalog/nearest-area${buildQuery({ lat, lng })}`),
   getAdminAnalytics: () => apiRequest<AdminAnalytics>("/api/analytics/admin"),
   getAdminIntegrations: () =>
     apiRequest<{
@@ -68,7 +73,8 @@ export const catalogApi = {
         env_vars: string[];
       }>;
     }>("/api/analytics/integrations"),
-  getStudioAnalytics: () => apiRequest<StudioAnalytics>("/api/analytics/studio"),
+  getStudioAnalytics: () =>
+    apiRequest<StudioAnalytics>("/api/analytics/studio"),
   recordFunnelEvents: (
     events: Array<{
       property_id: string;
@@ -92,7 +98,10 @@ export const catalogApi = {
         range: params.range,
         start_date: params.start_date,
         end_date: params.end_date,
-        listing_type: params.listing_type && params.listing_type !== "all" ? params.listing_type : undefined,
+        listing_type:
+          params.listing_type && params.listing_type !== "all"
+            ? params.listing_type
+            : undefined,
       })}`,
     ),
   getStudioFunnel: (params: {
@@ -102,7 +111,58 @@ export const catalogApi = {
     apiRequest<SalesFunnelResponse>(
       `/api/analytics/funnel/studio${buildQuery({
         range: params.range,
-        listing_type: params.listing_type && params.listing_type !== "all" ? params.listing_type : undefined,
+        listing_type:
+          params.listing_type && params.listing_type !== "all"
+            ? params.listing_type
+            : undefined,
       })}`,
     ),
+};
+
+export const catalogApi = {
+  ...legacyCatalogApi,
+  getCatalog: async (): Promise<CatalogPayload> => {
+    const { api } = await import("../../dotnet/api");
+    const [types, amenities] = await Promise.all([
+      api.types(),
+      api.amenities(),
+    ]);
+    return {
+      locations: [],
+      popular_areas: [],
+      active_markets: [],
+      searchable_locations: [],
+      listing_types: [
+        { value: "buy", label: "Buy" },
+        { value: "rent", label: "Rent" },
+      ],
+      property_types: types.map((name) => ({ value: name, label: name })),
+      title_document_types: [],
+      furnishing_options: [],
+      amenities: amenities.map((a) => a.name),
+    };
+  },
+  searchPlaces: async (
+    q: string,
+    limit = 8,
+    _state?: string,
+    signal?: AbortSignal,
+  ): Promise<{ query: string; places: PlaceSuggestion[] }> => {
+    const page = await apiRequest<{ items: string[] }>(
+      `/api/v1/locations/suggestions${buildQuery({ term: q, PageSize: limit })}`,
+      { signal },
+    );
+    return {
+      query: q,
+      places: page.items.map((name) => ({
+        label: name,
+        name,
+        level: "city",
+        city: name,
+        state: "",
+        count: 0,
+        source: "listings",
+      })),
+    };
+  },
 };

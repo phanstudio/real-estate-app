@@ -1,6 +1,6 @@
 import type { Property } from "../types";
 
-const CACHE_PREFIX = "jajarent.cache.listings:";
+const CACHE_PREFIX = "jajarent.dotnet.cache.listings:";
 const DEFAULT_KEY = "latest";
 
 interface CachedEntry<T> {
@@ -26,7 +26,9 @@ export function readListingsCache<T>(key: string): CachedEntry<T> | null {
       localStorage.getItem(`${CACHE_PREFIX}${key || DEFAULT_KEY}`) ??
       localStorage.getItem(`${CACHE_PREFIX}${DEFAULT_KEY}`);
     if (!raw) return null;
-    return JSON.parse(raw) as CachedEntry<T>;
+    const entry = JSON.parse(raw) as CachedEntry<T>;
+    if (Date.now() - Date.parse(entry.cachedAt) > 120000) return null;
+    return entry;
   } catch {
     return null;
   }
