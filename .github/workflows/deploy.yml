@@ -28,6 +28,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: npm run lint
       - run: npm test
+        env:
+          VITE_API_URL: ''
+          VITE_STORAGE_PROXY: /_storage
       - run: npm run build
         env:
           VITE_API_URL: ''

@@ -144,7 +144,7 @@ async function setup(
     else if (path.endsWith("/upload-url"))
       body = {
         uploadId: "upload1",
-        url: "https://storage.example/test?signature=example",
+        url: "https://1ac23b5238a7e0a64e0e43e1d195c56a.r2.cloudflarestorage.com/jaja-bucket-dev/test?signature=example",
         contentType: "image/png",
         expiresAt: "2099-01-01T00:00:00Z",
       };
@@ -290,10 +290,13 @@ test("signed photo upload sends no API token to storage and completes the intent
 }) => {
   const calls = await setup(page, ["Landlord"], true);
   let uploadHeaders: Record<string, string> = {};
-  await page.route("https://storage.example/**", async (route) => {
-    uploadHeaders = route.request().headers();
-    await route.fulfill({ status: 200 });
-  });
+  await page.route(
+    /\/(?:_storage\/)?jaja-bucket-dev\/test\?signature=example$/,
+    async (route) => {
+      uploadHeaders = route.request().headers();
+      await route.fulfill({ status: 200 });
+    },
+  );
   await page.goto(`/studio/properties/${propertyId}/edit`);
   await page.getByLabel("File", { exact: true }).setInputFiles({
     name: "test.png",
@@ -419,17 +422,16 @@ test("failed storage uploads never complete the upload intent", async ({
 }) => {
   // The default test build uses direct storage; this checks the contract of the intent failure path.
   const calls = await setup(page, ["Agent"], true);
-  await page.route("https://storage.example/**", (r) =>
-    r.fulfill({ status: 403, body: "Access denied" }),
+  await page.route(
+    /\/(?:_storage\/)?jaja-bucket-dev\/test\?signature=example$/,
+    (r) => r.fulfill({ status: 403, body: "Access denied" }),
   );
   await page.goto(`/studio/properties/${propertyId}/edit`);
-  await page
-    .getByLabel("File", { exact: true })
-    .setInputFiles({
-      name: "test.png",
-      mimeType: "image/png",
-      buffer: Buffer.from("test"),
-    });
+  await page.getByLabel("File", { exact: true }).setInputFiles({
+    name: "test.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("test"),
+  });
   await page.getByRole("button", { name: "Upload", exact: true }).click();
   await expect(page.getByRole("alert")).toContainText("Upload failed");
   expect(calls.some((c) => c.path.endsWith("/complete"))).toBe(false);
