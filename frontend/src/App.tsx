@@ -1,114 +1,75 @@
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
-import { DashboardLayout } from "./components/layout/DashboardLayout";
+import { BrowserRouter, Link, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "./components/layout/PublicLayout";
 import { RequireAuth } from "./components/layout/RequireAuth";
-import { useRouteMemory } from "./hooks/useRouteMemory";
 import { AuthProvider } from "./lib/auth-context";
-import { CustomerPortalPage } from "./pages/account/CustomerPortalPage";
-import { NotificationsPage } from "./pages/account/NotificationsPage";
-import { ProfileSettingsPage } from "./pages/account/ProfileSettingsPage";
-import { AdminAmenitiesPage } from "./pages/admin/AdminAmenitiesPage";
-import { AdminBuyerLedgerPage } from "./pages/admin/AdminBuyerLedgerPage";
-import { AdminIntegrationsPage } from "./pages/admin/AdminIntegrationsPage";
-import { AdminKycQueuePage } from "./pages/admin/AdminKycQueuePage";
-import { AdminOpsQueuePage } from "./pages/admin/AdminOpsQueuePage";
-import { AdminOverviewPage } from "./pages/admin/AdminOverviewPage";
-import { AdminPropertiesPage } from "./pages/admin/AdminPropertiesPage";
-import { AdminReviewQueuePage } from "./pages/admin/AdminReviewQueuePage";
-import { AdminUsersRbacPage } from "./pages/admin/AdminUsersRbacPage";
-import { MessagesPage } from "./pages/messages/MessagesPage";
-import { AboutPage } from "./pages/public/AboutPage";
 import { HomePage } from "./pages/public/HomePage";
-import { ListingsPage } from "./pages/public/ListingsPage";
-import { LoginPage } from "./pages/public/LoginPage";
-import { PropertyDetailPage } from "./pages/public/PropertyDetailPage";
-import { RegisterPage } from "./pages/public/RegisterPage";
-import { StudioDealsPage } from "./pages/studio/StudioDealsPage";
-import { StudioKycPage } from "./pages/studio/StudioKycPage";
-import { StudioOverviewPage } from "./pages/studio/StudioOverviewPage";
-import { SalesFunnelPage } from "./pages/analytics/SalesFunnelPage";
-import { StudioPropertiesPage } from "./pages/studio/StudioPropertiesPage";
-import { StudioPropertyEditorPage } from "./pages/studio/StudioPropertyEditorPage";
-
-function RouteMemoryWatcher() {
-  useRouteMemory();
-  return null;
-}
-
+import { AboutPage } from "./pages/public/AboutPage";
+import { Listings, PropertyDetail } from "./dotnet/Marketplace";
+import {
+  Account,
+  Authentication,
+  Bookings,
+  Messages,
+  Notifications,
+  Saved,
+  Settings,
+} from "./dotnet/Account";
+import { Studio, PropertyEditor } from "./dotnet/Studio";
+import { Admin } from "./dotnet/Admin";
 export default function App() {
   return (
     <BrowserRouter>
-      <RouteMemoryWatcher />
       <AuthProvider>
         <Routes>
           <Route element={<PublicLayout />}>
             <Route index element={<HomePage />} />
             <Route path="about" element={<AboutPage />} />
-            <Route path="properties" element={<ListingsPage />} />
-            <Route path="properties/:slug" element={<PropertyDetailPage />} />
-            <Route path="login" element={<LoginPage />} />
-            <Route path="register" element={<RegisterPage />} />
-          </Route>
-
-          <Route element={<RequireAuth permission="dashboard.admin" />}>
-            <Route path="admin" element={<DashboardLayout />}>
-              <Route index element={<AdminOverviewPage />} />
-              <Route element={<RequireAuth permission="properties.review" />}>
-                <Route path="reviews" element={<AdminReviewQueuePage />} />
-              </Route>
-              <Route element={<RequireAuth permission="ops.review" />}>
-                <Route path="ops" element={<AdminOpsQueuePage />} />
-              </Route>
-              <Route element={<RequireAuth permission="transactions.view_all" />}>
-                <Route path="ledger" element={<AdminBuyerLedgerPage />} />
-              </Route>
-              <Route path="funnel" element={<SalesFunnelPage scope="admin" />} />
-              <Route element={<RequireAuth permission="properties.manage_all" />}>
-                <Route path="properties" element={<AdminPropertiesPage />} />
-              </Route>
-              <Route element={<RequireAuth permission="amenities.manage" />}>
-                <Route path="amenities" element={<AdminAmenitiesPage />} />
-              </Route>
-              <Route path="integrations" element={<AdminIntegrationsPage />} />
-              <Route element={<RequireAuth permission="users.manage" />}>
-                <Route path="users" element={<AdminUsersRbacPage />} />
-                <Route path="kyc" element={<AdminKycQueuePage />} />
-              </Route>
+            <Route path="properties" element={<Listings />} />
+            <Route path="properties/:slug" element={<PropertyDetail />} />
+            <Route path="login" element={<Authentication />} />
+            <Route path="register" element={<Authentication register />} />
+            <Route element={<RequireAuth />}>
+              <Route path="account" element={<Account />} />
+              <Route path="bookings" element={<Bookings />} />
+              <Route path="saved" element={<Saved />} />
+              <Route path="messages" element={<Messages />} />
+              <Route path="notifications" element={<Notifications />} />
+              <Route path="settings" element={<Settings />} />
             </Route>
-          </Route>
-
-          <Route element={<RequireAuth permission="dashboard.uploader" />}>
-            <Route path="studio" element={<DashboardLayout />}>
-              <Route index element={<StudioOverviewPage />} />
-              <Route path="properties" element={<StudioPropertiesPage />} />
-              <Route path="properties/new" element={<StudioPropertyEditorPage />} />
-              <Route path="properties/:id/edit" element={<StudioPropertyEditorPage />} />
-              <Route path="deals" element={<StudioDealsPage />} />
-              <Route path="funnel" element={<SalesFunnelPage scope="studio" />} />
-              <Route path="kyc" element={<StudioKycPage />} />
+            <Route element={<RequireAuth permission="dashboard.uploader" />}>
+              <Route path="studio" element={<Studio />} />
+              <Route path="studio/properties" element={<Studio />} />
+              <Route
+                path="studio/properties/new"
+                element={<PropertyEditor />}
+              />
+              <Route
+                path="studio/properties/:id/edit"
+                element={<PropertyEditor />}
+              />
+              <Route
+                path="studio/deals"
+                element={<Navigate to="/bookings" replace />}
+              />
             </Route>
-          </Route>
-
-          <Route element={<RequireAuth permission="dashboard.customer" />}>
-            <Route path="account" element={<DashboardLayout />}>
-              <Route index element={<CustomerPortalPage />} />
+            <Route element={<RequireAuth permission="dashboard.admin" />}>
+              <Route path="admin" element={<Admin />} />
+              <Route path="admin/reviews" element={<Admin />} />
+              <Route path="admin/users" element={<Admin />} />
             </Route>
+            <Route
+              path="*"
+              element={
+                <section className="mx-auto max-w-xl space-y-4 p-10">
+                  <h1 className="text-3xl font-semibold">Page unavailable</h1>
+                  <p>This page is not part of the connected website.</p>
+                  <Link className="underline" to="/">
+                    Return home
+                  </Link>
+                </section>
+              }
+            />
           </Route>
-
-          <Route element={<RequireAuth permission="chat.access" />}>
-            <Route path="messages" element={<DashboardLayout />}>
-              <Route index element={<MessagesPage />} />
-            </Route>
-          </Route>
-
-          <Route element={<RequireAuth />}>
-            <Route element={<DashboardLayout />}>
-              <Route path="settings" element={<ProfileSettingsPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-            </Route>
-          </Route>
-
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </AuthProvider>
     </BrowserRouter>

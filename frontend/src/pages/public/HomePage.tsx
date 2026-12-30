@@ -28,8 +28,6 @@ const INTENT_TABS: { key: string; label: string }[] = [
   { key: "all", label: "All" },
   { key: "rent", label: "Rent" },
   { key: "buy", label: "Buy" },
-  { key: "shortlet", label: "Shortlet" },
-  { key: "land", label: "Land" },
 ];
 
 export function HomePage() {
